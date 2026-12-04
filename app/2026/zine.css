@@ -1,0 +1,44 @@
+/* Co-Authored, the 2026 edition: one living particle field. Ember is you, electric blue is the machine. */
+.zine {
+  --night: #0b0a0e;
+  --paper: #f3ede2;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 38%, #17141d 0%, var(--night) 62%);
+  color: var(--paper);
+  font-family: var(--font-plex), ui-monospace, monospace;
+  -webkit-font-smoothing: antialiased;
+}
+
+.zine .serif {
+  font-family: var(--font-serif), Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+
+/* Keeps captions readable when particles drift behind them. */
+.zine .captions {
+  text-shadow: 0 0 28px rgb(11 10 14 / 0.95), 0 0 3px rgb(11 10 14 / 0.7);
+}
+
+/* Film grain over everything. */
+.zine::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0.07;
+}
+
+@keyframes z-fill {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+
+.zine ::selection {
+  background: #ff7a45;
+  color: var(--night);
+}

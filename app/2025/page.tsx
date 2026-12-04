@@ -159,7 +159,7 @@ export default function Home() {
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
-        if (username.trim()) router.push(`/wrapped?user=${username}`)
+        if (username.trim()) router.push(`/2025/wrapped?user=${username}`)
     }
 
     return (
