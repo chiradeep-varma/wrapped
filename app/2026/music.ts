@@ -30,6 +30,9 @@ class Music {
 
   /** Create or wake the audio. Browsers only allow this inside a tap or click, so call it from one. */
   unlock() {
+    // iPhone: web audio counts as "ambient" and is muted by the silent switch unless it says it is playback.
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+    if (session) session.type = 'playback'
     if (!this.ctx) this.build()
     void this.ctx!.resume()
   }
@@ -174,8 +177,8 @@ class Music {
         osc.detune.value = cents
         const g = ctx.createGain()
         g.gain.setValueAtTime(0, t)
-        g.gain.linearRampToValueAtTime(0.017, t + 1.5)
-        g.gain.setValueAtTime(0.017, t + dur - 0.2)
+        g.gain.linearRampToValueAtTime(0.02, t + 1.5)
+        g.gain.setValueAtTime(0.02, t + dur - 0.2)
         g.gain.linearRampToValueAtTime(0, t + dur + 1.6)
         osc.connect(g).connect(this.warm)
         osc.start(t)
@@ -186,16 +189,22 @@ class Music {
 
   private bass(f: number, t: number, dur: number) {
     const ctx = this.ctx!
-    const osc = ctx.createOscillator()
-    osc.type = 'triangle'
-    osc.frequency.value = f
     const g = ctx.createGain()
     g.gain.setValueAtTime(0, t)
     g.gain.linearRampToValueAtTime(0.16, t + 0.03)
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
-    osc.connect(g).connect(this.master)
-    osc.start(t)
-    osc.stop(t + dur + 0.05)
+    g.connect(this.master)
+    // The octave above keeps the bass line audible on phone speakers, which cannot play its fundamental.
+    for (const [mult, amp] of [[1, 1], [2, 0.4]]) {
+      const osc = ctx.createOscillator()
+      osc.type = 'triangle'
+      osc.frequency.value = f * mult
+      const a = ctx.createGain()
+      a.gain.value = amp
+      osc.connect(a).connect(g)
+      osc.start(t)
+      osc.stop(t + dur + 0.05)
+    }
   }
 
   private kick(t: number, level: number) {

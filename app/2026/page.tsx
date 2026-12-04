@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createContext, Suspense, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Wrapped2026 } from '@/lib/wrapped2026'
-import { capture } from './capture'
+import { capture, deliver } from './capture'
 import { music } from './music'
 import { In, Label, NIGHT, scenesFor, type Build, type Scene } from './scenes'
 import * as F from './shapes'
@@ -32,7 +32,8 @@ function Edition() {
   return <Landing />
 }
 
-// Settled window size; shapes are rebuilt to fit when it changes.
+// Settled window width; shapes are rebuilt to fit when it changes. Height alone is ignored: on phones it moves
+// every time the browser's address bar shows or hides, and the particles would reshuffle mid-slide.
 let resizeTimer: ReturnType<typeof setTimeout> | undefined
 const useViewport = () =>
   useSyncExternalStore(
@@ -44,8 +45,8 @@ const useViewport = () =>
       window.addEventListener('resize', on)
       return () => window.removeEventListener('resize', on)
     },
-    () => `${innerWidth}x${innerHeight}`,
-    () => '1440x900',
+    () => innerWidth,
+    () => 1440,
   )
 
 /** Ask the field for a new arrangement whenever `key` (or the window) changes. */
@@ -54,8 +55,7 @@ function useShape(build: Build, key: string) {
   const viewport = useViewport()
   useEffect(() => {
     let live = true
-    const [vw, vh] = viewport.split('x').map(Number)
-    Promise.resolve(build(vw / vh)).then((s) => live && set(s))
+    Promise.resolve(build(innerWidth / innerHeight)).then((s) => live && set(s))
     return () => {
       live = false
     }
@@ -95,7 +95,7 @@ function Landing() {
               router.push(`/2026?user=${encodeURIComponent(login)}`)
             }}
           >
-            <label className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[clamp(0.95rem,1.7vw,1.2rem)]">
+            <label className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[clamp(1rem,1.7vw,1.2rem)]">
               <span className="opacity-55">$ git log --author=</span>
               <input
                 autoFocus
@@ -242,6 +242,7 @@ function Reel({ w }: { w: Wrapped2026 }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      music.unlock()
       if (e.key === 'm') setMuted((v) => !v)
       if (e.key === 'ArrowRight') go(1)
       if (e.key === 'ArrowLeft') go(-1)
@@ -261,11 +262,11 @@ function Reel({ w }: { w: Wrapped2026 }) {
         onPointerDown={() => {
           downAt.current = Date.now()
           setHeld(true)
-          music.unlock() // for links opened straight into the story, the first tap starts the sound
         }}
         onPointerUp={() => setHeld(false)}
         onPointerLeave={() => setHeld(false)}
         onClick={(e) => {
+          music.unlock() // links opened straight into the story start their sound on the first tap (iOS needs a tap, not a touch-down)
           // A long press only pauses; the share card and its buttons keep their own clicks.
           if (Date.now() - downAt.current > 350 || (e.target as HTMLElement).closest('[data-nav=off]')) return
           go(e.clientX < window.innerWidth * 0.3 ? -1 : 1)
@@ -333,15 +334,18 @@ function Reel({ w }: { w: Wrapped2026 }) {
   )
 }
 
-/** The slide as an image: particles, then its captions, then a small credit line. Share sheet where there is one, else a download. */
+/** The slide as an image: particles, then its captions, then a credit band of its own underneath, clear of everything. */
 async function shareSlide(section: HTMLElement, login: string, id: string) {
   const scale = Math.max(2, window.devicePixelRatio)
   const W = Math.round(innerWidth * scale)
   const H = Math.round(innerHeight * scale)
+  const band = Math.round(52 * scale)
   const out = document.createElement('canvas')
   out.width = W
-  out.height = H
+  out.height = H + band
   const pen = out.getContext('2d')!
+  pen.fillStyle = NIGHT
+  pen.fillRect(0, 0, W, H + band)
   const bg = pen.createRadialGradient(W / 2, H * 0.38, 0, W / 2, H * 0.38, Math.max(W, H) * 0.7)
   bg.addColorStop(0, '#2e2838')
   bg.addColorStop(0.52, '#1c1823')
@@ -353,30 +357,19 @@ async function shareSlide(section: HTMLElement, login: string, id: string) {
 
   pen.drawImage(await capture(section, { backgroundColor: null, scale }), 0, 0, W, H)
 
-  const pad = innerWidth * 0.06 * scale
-  const y = H - innerHeight * 0.032 * scale
-  pen.font = `500 ${10.5 * scale}px ${getComputedStyle(section).fontFamily}`
-  pen.letterSpacing = `${2.4 * scale}px`
-  pen.fillStyle = 'rgba(243, 237, 226, 0.55)'
-  pen.textAlign = 'left'
-  pen.fillText('CO-AUTHORED · GITHUB WRAPPED 2026', pad, y)
-  pen.textAlign = 'right'
-  pen.fillText(`@${login}`, W - pad, y)
+  // One centred line, shrunk until it fits the width, so a long username never runs into anything.
+  const credit = `@${login}  ·  CO-AUTHORED  ·  GITHUB WRAPPED 2026`
+  const family = getComputedStyle(section).fontFamily
+  let size = 11 * scale
+  do {
+    pen.font = `500 ${size}px ${family}`
+    pen.letterSpacing = `${size * 0.18}px`
+    size -= 0.5 * scale
+  } while (pen.measureText(credit).width > W * 0.88 && size > 6 * scale)
+  pen.fillStyle = 'rgba(243, 237, 226, 0.6)'
+  pen.textAlign = 'center'
+  pen.textBaseline = 'middle'
+  pen.fillText(credit, W / 2, H + band / 2)
 
-  const blob = await new Promise<Blob | null>((done) => out.toBlob(done, 'image/png'))
-  if (!blob) return
-  const file = new File([blob], `co-authored-2026-${login}-${id}.png`, { type: 'image/png' })
-  if (navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file] })
-      return
-    } catch (e) {
-      if ((e as Error).name === 'AbortError') return // they closed the sheet
-    }
-  }
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(blob)
-  a.download = file.name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
+  await deliver(out, `co-authored-2026-${login}-${id}.png`)
 }

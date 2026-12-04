@@ -3,7 +3,7 @@
 import { animate, motion } from 'framer-motion'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Wrapped2026 } from '@/lib/wrapped2026'
-import { capture } from './capture'
+import { capture, deliver } from './capture'
 import * as F from './shapes'
 
 const { HUMAN, AGENT } = F
@@ -326,8 +326,12 @@ export function scenesFor(w: Wrapped2026, replay: () => void): Scene[] {
       el: (
         <>
           <Bottom>
-            <In><h2 className={H}>You, rebuilt in particles.</h2></In>
-            <In d={0.2}><p className="mt-3 text-sm opacity-80 sm:text-base">Brightness became depth. Move through it.</p></In>
+            <In className="flex items-center gap-4">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`${w.avatarUrl}${w.avatarUrl.includes('?') ? '&' : '?'}s=120`} alt="" className="h-12 w-12 shrink-0 rounded-full ring-1 ring-white/30 sm:h-16 sm:w-16" />
+              <h2 className={H}>Your avatar, rebuilt in particles.</h2>
+            </In>
+            <In d={0.2}><p className="mt-3 text-sm opacity-85 sm:text-base">Every point of light is a piece of your GitHub picture. Move through it.</p></In>
           </Bottom>
         </>
       ),
@@ -375,7 +379,7 @@ function cardGeometry() {
   const vh = window.innerHeight
   const W = Math.min(window.innerWidth * 0.88, vh * 0.58, 440)
   const k = W / 420
-  const top = Math.max(vh * 0.07, 36)
+  const top = Math.max(84, (vh - W * 1.25 - 72) / 2) // centred with its buttons, never under the top controls
   const pad = 27 * k
   const head = 56 * k // header strip, pad included
   const win = { w: W - pad * 2, h: 180 * k }
@@ -419,10 +423,8 @@ function Colophon({ w, onReplay }: { w: Wrapped2026; onReplay: () => void }) {
       frame.current.appendChild(snap)
       await snap.decode()
       const out = await capture(card.current, { backgroundColor: NIGHT, scale: 1080 / g.W })
-      const a = document.createElement('a')
-      a.href = out.toDataURL('image/png')
-      a.download = `co-authored-2026-${w.login}.png`
-      a.click()
+      snap.remove()
+      await deliver(out, `co-authored-2026-${w.login}.png`)
     } finally {
       snap.remove()
       setSaving(false)

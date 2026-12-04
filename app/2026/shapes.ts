@@ -191,7 +191,7 @@ export function graph(w: Wrapped2026, aspect: number): Shape {
         cols01.push(col / Math.max(cols - 1, 1))
       }
     })
-  }, { tilt: [-0.2, 0, 0], offset: [0, up(aspect, 0.12)], size: 2.5, stagger: 0.72, morph: 4.2 })
+  }, { tilt: [-0.2, 0, 0], offset: [0, up(aspect, 0.12)], size: portrait(aspect) ? 1.6 : 2.5, stagger: 0.72, morph: 4.2 }) // phones: tiny cells need finer particles
   const delay = new Float32Array(N)
   for (let i = 0; i < N; i++) delay[i] = i < cols01.length ? cols01[i] : 1
   s.delay = delay
@@ -236,11 +236,11 @@ export const helix = (w: Wrapped2026, aspect: number) => {
           }
         }
       },
-      { spin: [0.45, 0, 0], tilt: [0, 0, vertical ? Math.PI / 2 - 0.15 : -0.16], offset: [0, vertical ? 0.2 : 0.13], size: 4 },
+      { spin: [0.45, 0, 0], tilt: [0, 0, vertical ? Math.PI / 2 - 0.15 : -0.16], offset: [0, vertical ? 0.17 : 0.13], size: 4 },
     ),
     aspect,
     vertical ? 0.62 : 0.92,
-    vertical ? 0.48 : 0.4,
+    vertical ? 0.4 : 0.4, // phones: keep its top clear of the controls
     vertical,
   )
 }
@@ -570,6 +570,12 @@ export async function portraitOf(w: Wrapped2026, aspect: number, diameter: numbe
   const ctx = c.getContext('2d', { willReadFrequently: true })!
   ctx.drawImage(img, 0, 0, S, S)
   const px = ctx.getImageData(0, 0, S, S).data
+  // The figure is whatever differs from the picture's own background (read along its edge), not whatever is bright:
+  // otherwise a white-backed avatar, like GitHub's identicons, fills the whole disc and the pattern disappears.
+  const bg = [0, 0, 0]
+  for (let i = 0; i < S; i++) {
+    for (const [x, y] of [[i, 0], [i, S - 1], [0, i], [S - 1, i]]) for (let c = 0; c < 3; c++) bg[c] += px[(y * S + x) * 4 + c] / (4 * S)
+  }
   const s = build(
     hash(w.login),
     (put, rand, B) => {
@@ -578,9 +584,9 @@ export async function portraitOf(w: Wrapped2026, aspect: number, diameter: numbe
         const y = rand() * S
         if (Math.hypot(x - S / 2, y - S / 2) > S / 2) continue
         const o = (Math.floor(y) * S + Math.floor(x)) * 4
-        const lum = (px[o] * 0.3 + px[o + 1] * 0.59 + px[o + 2] * 0.11) / 255
-        if (rand() > 0.12 + lum * 0.88) continue
-        put((x - S / 2) / (S / 2), -(y - S / 2) / (S / 2), (lum - 0.5) * 0.7, split(rand, x / S, w.agents.share, 0.06), 0.35 + lum * 0.65)
+        const d = Math.min(1, Math.hypot(px[o] - bg[0], px[o + 1] - bg[1], px[o + 2] - bg[2]) / 160)
+        if (rand() > 0.03 + d * 0.97) continue
+        put((x - S / 2) / (S / 2), -(y - S / 2) / (S / 2), (d - 0.5) * 0.7, split(rand, x / S, w.agents.share, 0.06), 0.35 + d * 0.65)
         k++
       }
     },

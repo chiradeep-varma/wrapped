@@ -9,6 +9,18 @@
   color: var(--paper);
   font-family: var(--font-plex), ui-monospace, monospace;
   -webkit-font-smoothing: antialiased;
+  touch-action: manipulation; /* taps are taps: no double-tap zoom */
+  -webkit-touch-callout: none; /* hold-to-pause must not open the iOS long-press menu */
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Nothing underneath to scroll or bounce. */
+html:has(.zine),
+html:has(.zine) body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--night, #141118);
 }
 
 .zine .serif {
