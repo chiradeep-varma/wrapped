@@ -418,18 +418,61 @@ const FIGURES: Record<string, () => Part[]> = {
     P([2.7, 3.1, 0.45], [2.92, 3.1, 0.45], 0.08, 0.005, 0.5),
   ],
 
-  // You conduct; a ring of blue agents plays, each on a thread from the baton.
+  // The concert-hall view: a maestro in tails on the podium, back to us, baton high; facing us across the stage,
+  // an orchestra of blue agents in two tiered, curved rows, their music rising to the baton.
   'The Conductor': () => {
-    const tip: V3 = [1.65, 4.55, 0.35]
-    const agents: V3[] = [[-2.3, 2.5, 0.8], [-1.8, 1.2, 1.2], [2.2, 1.9, 1.1], [2.6, 3.2, -0.3], [-2.4, 3.8, -0.5], [1.5, 0.9, -0.9]]
-    return [
-      ...person([
-        ...limb([[0.45, 2.95, 0], [0.95, 3.45, 0.15], [1.2, 4.05, 0.25]], 0.13, 0.09),
-        ...limb([[-0.45, 2.95, 0], [-1, 3.25, 0.2], [-1.35, 3.75, 0.35]], 0.13, 0.09),
-      ]),
-      P([1.2, 4.05, 0.25], tip, 0.03, 0.015, 0.5), // baton
-      ...agents.flatMap((o) => [P(o, o, 0.24, 0.24, 1), P(tip, o, 0.01, 0.01, 1, 0.35)]),
+    // Drawn in profile facing +x, then turned to face away from the camera (-z): (x, y, z) → (z, y, -x).
+    const turn = (p: V3): V3 => [p[2], p[1], -p[0]]
+    const maestro: Part[] = [
+      ...limb([[-0.05, 2.3, -0.17], [-0.15, 1.4, -0.17], [-0.2, 0.58, -0.17]], 0.17, 0.1),
+      ...limb([[0.05, 2.3, 0.17], [0.28, 1.42, 0.17], [0.3, 0.58, 0.17]], 0.17, 0.1),
+      P([-0.2, 0.56, -0.17], [0.05, 0.54, -0.17], 0.09),
+      P([0.3, 0.56, 0.17], [0.56, 0.54, 0.17], 0.09),
+      P([0, 2.28, 0], [0.18, 3.28, 0], 0.34, 0.42), // torso, leaning in
+      P([-0.12, 2.5, 0.14], [-0.6, 1.55, 0.2], 0.16, 0.05), // tailcoat tails
+      P([-0.12, 2.5, -0.14], [-0.6, 1.55, -0.2], 0.16, 0.05),
+      P([0.18, 3.3, -0.44], [0.18, 3.3, 0.44], 0.15),
+      P([0.22, 3.38, 0], [0.26, 3.55, 0], 0.11),
+      P([0.3, 3.82, 0], [0.3, 3.82, 0], 0.27),
+      P([0.14, 3.99, 0], [-0.18, 3.85, 0], 0.15, 0.05), // hair
+      ...limb([[0.18, 3.3, 0.44], [0.45, 3.85, 0.7], [0.62, 4.45, 0.8]], 0.12, 0.085), // baton arm, high
+      P([0.62, 4.45, 0.8], [1.2, 5.05, 0.85], 0.03, 0.012, 0.5), // baton
+      ...limb([[0.18, 3.3, -0.44], [0.55, 3.45, -0.95], [0.95, 3.75, -1.25]], 0.12, 0.085), // open arm
+      P([0.95, 3.75, -1.25], [1.08, 3.85, -1.36], 0.075),
+    ].map((p) => ({ ...p, a: turn(p.a), b: turn(p.b) }))
+    const tip = turn([1.2, 5.05, 0.85])
+    const parts: Part[] = [
+      // podium
+      ...[-0.36, 0, 0.36].flatMap((z) => [P([-0.45, 0.13, z], [0.45, 0.13, z], 0.14, 0.14, 0.5, 0.5), P([-0.45, 0.37, z], [0.45, 0.37, z], 0.14, 0.14, 0.5, 0.5)]),
+      ...maestro,
     ]
+    // The orchestra, fanned across the stage and facing the podium (and us).
+    const heads: V3[] = []
+    for (const [r, count, riser] of [[2.1, 5, 0], [3.05, 7, 0.45]] as const) {
+      for (let i = 0; i < count; i++) {
+        const a = ((-62 + (124 * i) / (count - 1)) * Math.PI) / 180
+        const x = r * Math.sin(a)
+        const z = -r * Math.cos(a)
+        const [dx, dz] = [-Math.sin(a), Math.cos(a)] // toward the podium
+        const b = riser
+        if (riser) parts.push(P([x - dz * 0.3, b - 0.02, z + dx * 0.3], [x + dz * 0.3, b - 0.02, z - dx * 0.3], 0.06, 0.06, 0.5, 0.35)) // riser edge
+        const head: V3 = [x + dx * 0.05, b + 1.2, z + dz * 0.05]
+        heads.push(head)
+        parts.push(
+          P([x, b + 0.38, z], [x + dx * 0.04, b + 0.98, z + dz * 0.04], 0.19, 0.16, 1),
+          P(head, head, 0.15, 0.15, 1),
+          ...limb([[x, b + 0.36, z], [x + dx * 0.36, b + 0.4, z + dz * 0.36], [x + dx * 0.38, b + 0.05, z + dz * 0.38]], 0.09, 0.07, 1),
+          P([x + dx * 0.62, b + 0.05, z + dz * 0.62], [x + dx * 0.62, b + 0.8, z + dz * 0.62], 0.015, 0.015, 0.5, 0.45),
+          P([x + dx * 0.6 - dz * 0.17, b + 0.88, z + dz * 0.6 + dx * 0.17], [x + dx * 0.64 + dz * 0.17, b + 0.82, z + dz * 0.64 - dx * 0.17], 0.03, 0.03, 0.5, 0.45),
+        )
+      }
+    }
+    // Their music, rising to the baton: a few faint threads.
+    for (const i of [1, 3, 7, 10]) {
+      const h = heads[i]
+      parts.push(...curve([h[0], h[1] + 0.3, h[2]], [(h[0] + tip[0]) / 2, 5.4, (h[2] + tip[2]) / 2], tip, 0.01, 0.008, 1, 0.3, 8))
+    }
+    return parts
   },
 
   // Arms folded, one small agent kept on a short leash.
@@ -483,9 +526,10 @@ const FIGURES: Record<string, () => Part[]> = {
  */
 export function figure(w: Wrapped2026, aspect: number, card?: { w: number; h: number; offsetY: number }): Shape {
   const parts = (FIGURES[w.archetype.name] ?? FIGURES['The Purist'])()
+  const stage = w.archetype.name === 'The Conductor' // a whole stage, seen from the audience: look down a little, sway less
   const s = build(43, (put, rand, B) => sculpt(parts, put, rand, B), {
-    tilt: [0.08, -0.32, 0],
-    rock: card ? 0.22 : 0.42,
+    tilt: stage ? [0.34, 0, 0] : [0.08, -0.32, 0],
+    rock: card ? 0.2 : stage ? 0.22 : 0.42,
     offset: card ? [0, card.offsetY] : portrait(aspect) ? [0, 0.15] : [0.2, 0.03],
     size: card ? 2.6 : 3.4,
     glow: 0.85,

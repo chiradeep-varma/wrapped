@@ -238,7 +238,6 @@ function Reel({ w }: { w: Wrapped2026 }) {
     music.start(w.agents.share)
     return () => music.stop()
   }, [w.agents.share])
-  useEffect(() => music.setPaused(paused), [paused])
   useEffect(() => music.setMuted(muted), [muted])
 
   useEffect(() => {
