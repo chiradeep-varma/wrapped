@@ -364,7 +364,7 @@ function cardGeometry() {
   const top = Math.max(vh * 0.07, 36)
   const pad = 27 * k
   const head = 56 * k // header strip, pad included
-  const win = { w: W - pad * 2, h: 205 * k }
+  const win = { w: W - pad * 2, h: 180 * k }
   return { W, H: W * 1.25, k, top, pad, head, win, figure: { w: win.w / vh, h: win.h / vh, offsetY: 0.5 - (top + head + win.h / 2) / vh } }
 }
 
@@ -427,31 +427,32 @@ function Colophon({ w, onReplay }: { w: Wrapped2026; onReplay: () => void }) {
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 1.2, duration: 1, ease: EASE }}
       >
+        {/* Explicit line heights and zero letter-spacing: html2canvas draws spaced text glyph by glyph and loses kerning. */}
         <div className="flex items-end justify-between" style={{ ...solid, height: g.head, padding: `0 ${g.pad}px ${u(12)}px` }}>
-          <span className="serif italic leading-none" style={{ fontSize: u(21) }}>Co-Authored</span>
-          <span className="uppercase" style={{ fontSize: u(8.5), letterSpacing: '0.25em', color: '#8f8a83' }}>GitHub Wrapped 2026</span>
+          <span className="serif italic" style={{ fontSize: u(21), lineHeight: 1, letterSpacing: 0 }}>Co-Authored</span>
+          <span className="uppercase" style={{ fontSize: u(8.5), lineHeight: 1, letterSpacing: '0.25em', color: '#8f8a83' }}>GitHub Wrapped 2026</span>
         </div>
         <div className="flex" style={{ height: g.win.h }}>
           <div style={{ ...solid, width: g.pad }} />
           <div ref={frame} className="relative flex-1 overflow-hidden" />
           <div style={{ ...solid, width: g.pad }} />
         </div>
-        <div className="flex flex-1 flex-col" style={{ ...solid, padding: `${u(20)}px ${g.pad}px ${u(24)}px` }}>
-          <p className="serif italic leading-none" style={{ fontSize: u(38), color: w.agents.agentCommits ? AGENT : HUMAN }}>
+        <div className="flex flex-1 flex-col" style={{ ...solid, padding: `${u(20)}px ${g.pad}px ${u(22)}px` }}>
+          <p className="serif italic" style={{ fontSize: u(36), lineHeight: 1.05, letterSpacing: 0, color: w.agents.agentCommits ? AGENT : HUMAN }}>
             {w.archetype.name}
           </p>
-          <p className="serif" style={{ fontSize: u(15), lineHeight: 1.25, marginTop: u(8), opacity: 0.85 }}>
+          <p className="serif" style={{ fontSize: u(14.5), lineHeight: 1.3, letterSpacing: 0, marginTop: u(9), opacity: 0.85 }}>
             {w.archetype.line}
           </p>
-          <div className="grid grid-cols-2" style={{ marginTop: u(16), columnGap: u(18), rowGap: u(10) }}>
+          <div className="grid grid-cols-2" style={{ marginTop: u(16), marginBottom: u(14), columnGap: u(18), rowGap: u(14) }}>
             {stats.map(([label, v]) => (
               <div key={label} style={{ borderTop: '1px solid rgba(243,237,226,0.14)', paddingTop: u(8) }}>
-                <p className="uppercase" style={{ fontSize: u(8.5), letterSpacing: '0.2em', color: '#8f8a83' }}>{label}</p>
-                <p className="serif" style={{ fontSize: u(21), lineHeight: 1.05, marginTop: u(4) }}>{v}</p>
+                <p className="uppercase" style={{ fontSize: u(8.5), lineHeight: 1.2, letterSpacing: '0.2em', color: '#8f8a83' }}>{label}</p>
+                <p className="serif" style={{ fontSize: u(20), lineHeight: 1.15, letterSpacing: 0, marginTop: u(5) }}>{v}</p>
               </div>
             ))}
           </div>
-          <div className="mt-auto flex items-center" style={{ gap: u(8), fontSize: u(10), letterSpacing: '0.12em' }}>
+          <div className="mt-auto flex items-center" style={{ gap: u(8), fontSize: u(10), lineHeight: 1, letterSpacing: '0.12em' }}>
             {w.avatarUrl && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={`${w.avatarUrl}${w.avatarUrl.includes('?') ? '&' : '?'}s=64`} crossOrigin="anonymous" alt="" className="rounded-full" style={{ width: u(22), height: u(22) }} />
