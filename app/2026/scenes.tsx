@@ -371,6 +371,9 @@ function cardGeometry() {
 function Colophon({ w, onReplay }: { w: Wrapped2026; onReplay: () => void }) {
   const card = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLDivElement>(null)
+  const footer = useRef<HTMLDivElement>(null)
+  const avatar = useRef<HTMLImageElement>(null)
+  const handle = useRef<HTMLSpanElement>(null)
   const [saving, setSaving] = useState(false)
   const [g] = useState(cardGeometry)
   const u = (px: number) => px * g.k
@@ -405,7 +408,41 @@ function Colophon({ w, onReplay }: { w: Wrapped2026; onReplay: () => void }) {
       frame.current.appendChild(snap)
       await snap.decode()
       const { default: html2canvas } = await import('html2canvas')
-      const out = await html2canvas(card.current, { backgroundColor: NIGHT, scale: 1080 / g.W, useCORS: true })
+      // html2canvas can place text a few pixels low (it measures font metrics before the font loads), which shows
+      // next to the round avatar. So the avatar row is left out of its render and drawn here from the real layout.
+      const scale = 1080 / g.W
+      if (footer.current) footer.current.style.visibility = 'hidden'
+      let out: HTMLCanvasElement
+      try {
+        out = await html2canvas(card.current, { backgroundColor: NIGHT, scale, useCORS: true })
+      } finally {
+        if (footer.current) footer.current.style.visibility = ''
+      }
+      const pen = out.getContext('2d')!
+      pen.setTransform(1, 0, 0, 1, 0, 0)
+      const origin = card.current.getBoundingClientRect()
+      const at = (r: DOMRect) => ({ x: (r.left - origin.left) * scale, y: (r.top - origin.top) * scale, w: r.width * scale })
+      if (avatar.current?.complete && avatar.current.naturalWidth) {
+        const b = at(avatar.current.getBoundingClientRect())
+        pen.save()
+        pen.beginPath()
+        pen.arc(b.x + b.w / 2, b.y + b.w / 2, b.w / 2, 0, Math.PI * 2)
+        pen.clip()
+        pen.drawImage(avatar.current, b.x, b.y, b.w, b.w)
+        pen.restore()
+      }
+      if (handle.current) {
+        const range = document.createRange()
+        range.selectNodeContents(handle.current)
+        const t = at(range.getBoundingClientRect())
+        const cs = getComputedStyle(handle.current)
+        pen.font = `${cs.fontWeight} ${parseFloat(cs.fontSize) * scale}px ${cs.fontFamily}`
+        pen.letterSpacing = `${parseFloat(cs.letterSpacing) * scale}px`
+        pen.fillStyle = cs.color
+        pen.textBaseline = 'alphabetic'
+        const text = handle.current.textContent ?? ''
+        pen.fillText(text, t.x, t.y + pen.measureText(text).fontBoundingBoxAscent)
+      }
       const a = document.createElement('a')
       a.href = out.toDataURL('image/png')
       a.download = `co-authored-2026-${w.login}.png`
@@ -452,12 +489,12 @@ function Colophon({ w, onReplay }: { w: Wrapped2026; onReplay: () => void }) {
               </div>
             ))}
           </div>
-          <div className="mt-auto flex items-center" style={{ gap: u(8), fontSize: u(10), lineHeight: 1, letterSpacing: '0.12em' }}>
+          <div ref={footer} className="mt-auto flex items-center" style={{ gap: u(8), fontSize: u(10), lineHeight: 'normal', letterSpacing: '0.12em' }}>
             {w.avatarUrl && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={`${w.avatarUrl}${w.avatarUrl.includes('?') ? '&' : '?'}s=64`} crossOrigin="anonymous" alt="" className="rounded-full" style={{ width: u(22), height: u(22) }} />
+              <img ref={avatar} src={`${w.avatarUrl}${w.avatarUrl.includes('?') ? '&' : '?'}s=64`} crossOrigin="anonymous" alt="" className="rounded-full" style={{ width: u(22), height: u(22) }} />
             )}
-            <span>@{w.login}</span>
+            <span ref={handle}>@{w.login}</span>
           </div>
         </div>
       </motion.div>
