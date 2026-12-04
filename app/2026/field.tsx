@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { AGENT, HUMAN, N, VIS_H, type Shape } from './shapes'
 
-const MORPH = 2.4 // seconds for a full reshuffle, stagger included
+const MORPH = 2.4 // default seconds for a full reshuffle, stagger included
 
 /** The one persistent canvas: every scene is the same particles, rearranged. */
 export default function Field({ shape }: { shape: Shape | null }) {
@@ -19,19 +19,19 @@ export default function Field({ shape }: { shape: Shape | null }) {
 }
 
 const vertexShader = /* glsl */ `
-  uniform float uProgress, uTime, uSize, uPixelRatio, uAspect, uOpacity;
+  uniform float uProgress, uTime, uSize, uPixelRatio, uAspect, uOpacity, uStagger;
   uniform vec2 uMouse;
   uniform vec3 uHuman, uAgent;
   attribute vec3 aTo;
   attribute vec2 aInk, aAlpha;
-  attribute float aSeed;
+  attribute float aSeed, aDelay;
   varying vec3 vColor;
   varying float vAlpha;
 
   float ease(float t) { return t < 0.5 ? 4.0 * t * t * t : 1.0 - pow(-2.0 * t + 2.0, 3.0) / 2.0; }
 
   void main() {
-    float t = ease(clamp((uProgress - aSeed * 0.35) / 0.65, 0.0, 1.0));
+    float t = ease(clamp((uProgress - aDelay * uStagger) / (1.0 - uStagger), 0.0, 1.0));
     vec3 p = mix(position, aTo, t);
     // in transit, each particle takes its own looping detour
     vec3 swirl = vec3(sin(aSeed * 91.7 + uTime * 0.9), cos(aSeed * 53.3 + uTime * 0.8), sin(aSeed * 27.1 + uTime * 1.1));
@@ -65,7 +65,7 @@ const fragmentShader = /* glsl */ `
 
 // Same timing as the shader, so an interrupted morph restarts from where the particles visibly are.
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
-const local = (p: number, seed: number) => ease(Math.min(Math.max((p - seed * 0.35) / 0.65, 0), 1))
+const local = (p: number, delay: number, stagger: number) => ease(Math.min(Math.max((p - delay * stagger) / (1 - stagger), 0), 1))
 const settle = (a: number, dt: number) => a + (Math.round(a / (2 * Math.PI)) * 2 * Math.PI - a) * Math.min(1, dt * 1.5)
 
 // Created once and mutated every frame, like any three.js buffer; kept outside React on purpose.
@@ -81,6 +81,7 @@ function makeGpu() {
   geo.setAttribute('aInk', new THREE.BufferAttribute(new Float32Array(N * 2), 2))
   geo.setAttribute('aAlpha', new THREE.BufferAttribute(new Float32Array(N * 2).fill(0.08), 2))
   geo.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 1))
+  geo.setAttribute('aDelay', new THREE.BufferAttribute(seeds.slice(), 1)) // arrival order; random unless a shape sets it
   const mat = new THREE.ShaderMaterial({
     vertexShader,
     fragmentShader,
@@ -89,6 +90,7 @@ function makeGpu() {
     blending: THREE.AdditiveBlending,
     uniforms: {
       uProgress: { value: 1 },
+      uStagger: { value: 0.35 },
       uTime: { value: 0 },
       uSize: { value: 5 },
       uOpacity: { value: 0.75 },
@@ -127,14 +129,16 @@ function Particles({ shape }: { shape: Shape | null }) {
   useEffect(() => {
     if (!shape) return
     current.current = shape
-    const { geo, seeds } = gpu()
+    const { geo, mat, seeds } = gpu()
     const from = geo.attributes.position.array as Float32Array
     const to = geo.attributes.aTo.array as Float32Array
     const ink = geo.attributes.aInk.array as Float32Array
     const alpha = geo.attributes.aAlpha.array as Float32Array
+    const delay = geo.attributes.aDelay.array as Float32Array
     const p = progress.current
+    const stagger = mat.uniforms.uStagger.value
     for (let i = 0; i < N; i++) {
-      const t = local(p, seeds[i])
+      const t = local(p, delay[i], stagger)
       for (let k = 0; k < 3; k++) from[i * 3 + k] += (to[i * 3 + k] - from[i * 3 + k]) * t
       ink[i * 2] += (ink[i * 2 + 1] - ink[i * 2]) * t
       alpha[i * 2] += (alpha[i * 2 + 1] - alpha[i * 2]) * t
@@ -142,7 +146,9 @@ function Particles({ shape }: { shape: Shape | null }) {
       alpha[i * 2 + 1] = shape.alpha[i]
     }
     to.set(shape.pos)
-    for (const name of ['position', 'aTo', 'aInk', 'aAlpha']) geo.attributes[name].needsUpdate = true
+    delay.set(shape.delay ?? seeds)
+    mat.uniforms.uStagger.value = shape.stagger ?? 0.35
+    for (const name of ['position', 'aTo', 'aInk', 'aAlpha', 'aDelay']) geo.attributes[name].needsUpdate = true
     progress.current = 0
   }, [shape])
 
@@ -151,7 +157,7 @@ function Particles({ shape }: { shape: Shape | null }) {
     const u = gpu().mat.uniforms
     const s = current.current
     const m = mouse.current
-    progress.current = Math.min(progress.current + dt / MORPH, 1)
+    progress.current = Math.min(progress.current + dt / (s?.morph ?? MORPH), 1)
     m.x += (m.tx - m.x) * Math.min(1, dt * 8)
     m.y += (m.ty - m.y) * Math.min(1, dt * 8)
     u.uProgress.value = progress.current
@@ -160,7 +166,7 @@ function Particles({ shape }: { shape: Shape | null }) {
     u.uAspect.value = size.width / size.height
     u.uMouse.value.set(m.x, m.y)
     u.uSize.value += ((s?.size ?? 5) - u.uSize.value) * Math.min(1, dt * 2)
-    u.uOpacity.value += ((s?.glow ?? 0.9) - u.uOpacity.value) * Math.min(1, dt * 2)
+    u.uOpacity.value += ((s?.glow ?? 1) - u.uOpacity.value) * Math.min(1, dt * 2)
 
     const o = outer.current
     const i = inner.current

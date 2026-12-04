@@ -21,6 +21,10 @@ export type Shape = {
   glow?: number
   /** Rock side to side by this many radians instead of spinning (for figures that read best from one side). */
   rock?: number
+  /** Arrival order per particle, 0..1 (default: random), spread over `stagger` of the morph, which takes `morph` seconds. */
+  delay?: Float32Array
+  stagger?: number
+  morph?: number
 }
 
 type Put = (x: number, y: number, z: number, ink: number, alpha?: number) => void
@@ -155,33 +159,44 @@ export async function words(text: string, share: number, aspect: number, italic 
   )
 }
 
-/** The year as a ring of 365 spikes; blue where an agent co-signed that day. */
-export const ring = (w: Wrapped2026, aspect: number) =>
-  fit(
-    build(
-      11,
-      (put, rand, B) => {
-        const cal = w.calendar
-        const max = Math.max(1, ...cal.map((d) => d.count))
-        const weight = cal.map((d) => 3 + d.count * 2)
-        const sum = weight.reduce((a, b) => a + b, 0)
-        cal.forEach((d, k) => {
-          const a = Math.PI / 2 - (k / 365) * TAU
-          const h = d.count ? 0.15 + 1.9 * Math.sqrt(d.count / max) : 0.04
-          const agentShare = d.count ? Math.min(d.agent, d.count) / d.count : 0
-          for (let j = Math.round((weight[k] / sum) * B); j > 0; j--) {
-            const r = 2.1 + rand() ** 0.7 * h
-            const aa = a + (rand() - 0.5) * 0.006
-            put(Math.cos(aa) * r, Math.sin(aa) * r, (rand() - 0.5) * 0.06, inkOf(rand, agentShare), d.count ? 0.6 + rand() * 0.4 : 0.35)
-          }
-        })
-      },
-      { spin: [0, 0, -0.05], tilt: [-0.75, 0, 0], offset: [0, up(aspect, 0.12)], size: 3.6 },
-    ),
-    aspect,
-    0.9,
-    portrait(aspect) ? 0.62 : 0.85,
-  )
+/**
+ * Your contribution graph, GitHub-style: a week per column, a day per row, four levels of brightness.
+ * The squares light up week by week from January; days an agent co-signed carry blue.
+ */
+export function graph(w: Wrapped2026, aspect: number): Shape {
+  const cal = w.calendar
+  const offset = new Date(`${cal[0]?.date ?? '2026-01-01'}T00:00:00Z`).getUTCDay()
+  const cols = Math.ceil((cal.length + offset) / 7)
+  const bands = portrait(aspect) ? 2 : 1 // phones: Jan–Jun above Jul–Dec
+  const per = Math.ceil(cols / bands)
+  const C = 0.2 // cell pitch
+  const S = 0.125 // square size: leaves GitHub's gap between days
+  const bandH = 7 * C + 0.55
+  const max = Math.max(1, ...cal.map((d) => d.count))
+  const level = (n: number) => (n ? 1 + Math.min(3, Math.floor(4 * Math.sqrt(n / max))) : 0)
+  const weight = cal.map((d) => 4 + level(d.count) * 18)
+  const sum = weight.reduce((a, b) => a + b, 0)
+  const cols01: number[] = []
+  const s = build(53, (put, rand, B) => {
+    cal.forEach((d, i) => {
+      const col = Math.floor((i + offset) / 7)
+      const row = (i + offset) % 7
+      const band = Math.floor(col / per)
+      const x = ((col % per) - (per - 1) / 2) * C
+      const y = (3 - row) * C - band * bandH + ((bands - 1) * bandH) / 2
+      const lv = level(d.count)
+      const agentShare = d.count ? Math.min(d.agent, d.count) / d.count : 0
+      for (let j = Math.max(Math.round((weight[i] / sum) * B), 2); j > 0; j--) {
+        put(x + (rand() - 0.5) * S, y + (rand() - 0.5) * S, (rand() - 0.5) * 0.02, lv ? inkOf(rand, agentShare) : 0.5, lv ? 0.3 + lv * 0.17 : 0.07)
+        cols01.push(col / Math.max(cols - 1, 1))
+      }
+    })
+  }, { tilt: [-0.2, 0, 0], offset: [0, up(aspect, 0.12)], size: 2.5, stagger: 0.72, morph: 4.2 })
+  const delay = new Float32Array(N)
+  for (let i = 0; i < N; i++) delay[i] = i < cols01.length ? cols01[i] : 1
+  s.delay = delay
+  return fit(s, aspect, 0.9, portrait(aspect) ? 0.5 : 0.4)
+}
 
 /** Co-authorship as a double helix: your strand is whole; the machine's strand only lights up where an agent co-signed. */
 export const helix = (w: Wrapped2026, aspect: number) => {

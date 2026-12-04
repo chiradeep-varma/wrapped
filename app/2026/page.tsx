@@ -5,7 +5,9 @@ import dynamic from 'next/dynamic'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createContext, Suspense, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Wrapped2026 } from '@/lib/wrapped2026'
-import { In, Label, scenesFor, type Build, type Scene } from './scenes'
+import { capture } from './capture'
+import { music } from './music'
+import { In, Label, NIGHT, scenesFor, type Build, type Scene } from './scenes'
 import * as F from './shapes'
 
 const Field = dynamic(() => import('./field'), { ssr: false })
@@ -88,7 +90,9 @@ function Landing() {
             className="w-full max-w-3xl"
             onSubmit={(e) => {
               e.preventDefault()
-              if (login) router.push(`/2026?user=${encodeURIComponent(login)}`)
+              if (!login) return
+              music.unlock() // browsers only allow audio to start from a tap like this one
+              router.push(`/2026?user=${encodeURIComponent(login)}`)
             }}
           >
             <label className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[clamp(0.95rem,1.7vw,1.2rem)]">
@@ -169,16 +173,26 @@ function Story({ query }: { query: string }) {
 }
 
 const INTRO = 2.6 // seconds a lead-in line holds the screen
+const ICON = 'grid h-10 w-10 place-items-center rounded-full transition-colors hover:bg-white/10 disabled:opacity-40'
 
 /** One screen: its lead-in line over drifting haze, then the particles take shape and the stat arrives. */
-function Beat({ s, share }: { s: Scene; share: number }) {
+function Beat({ s, share, paused }: { s: Scene; share: number; paused: boolean }) {
   const [main, setMain] = useState(!s.intro)
+  const left = useRef(INTRO * 1000) // lead-in time still to run; pausing banks what has been used
   useShape(main ? s.build : (x) => F.haze(share, x), main ? 'main' : 'intro')
   useEffect(() => {
-    if (main) return
-    const t = setTimeout(() => setMain(true), INTRO * 1000)
-    return () => clearTimeout(t)
+    music.hush(!main)
+    if (main) music.swell()
   }, [main])
+  useEffect(() => {
+    if (main || paused) return
+    const start = Date.now()
+    const t = setTimeout(() => setMain(true), left.current)
+    return () => {
+      clearTimeout(t)
+      left.current -= Date.now() - start
+    }
+  }, [main, paused])
 
   return (
     <>
@@ -203,8 +217,13 @@ function Beat({ s, share }: { s: Scene; share: number }) {
 
 function Reel({ w }: { w: Wrapped2026 }) {
   const [page, setPage] = useState({ i: 0, turn: 0 }) // `turn` only grows, so replays restart timers and animations
-  const [paused, setPaused] = useState(false)
+  const [held, setHeld] = useState(false) // press and hold
+  const [pinned, setPinned] = useState(false) // the pause button
+  const [sharing, setSharing] = useState(false)
+  const [muted, setMuted] = useState(false)
+  const paused = held || pinned || sharing
   const downAt = useRef(0)
+  const section = useRef<HTMLElement>(null)
   const scenes = scenesFor(w, () => setPage((p) => ({ i: 0, turn: p.turn + 1 })))
   const last = scenes.length - 1
   const s = scenes[page.i]
@@ -216,9 +235,21 @@ function Reel({ w }: { w: Wrapped2026 }) {
     })
 
   useEffect(() => {
+    music.start(w.agents.share)
+    return () => music.stop()
+  }, [w.agents.share])
+  useEffect(() => music.setPaused(paused), [paused])
+  useEffect(() => music.setMuted(muted), [muted])
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowRight' || e.key === ' ') go(1)
+      if (e.key === 'm') setMuted((v) => !v)
+      if (e.key === 'ArrowRight') go(1)
       if (e.key === 'ArrowLeft') go(-1)
+      if (e.key === ' ') {
+        e.preventDefault()
+        setPinned((v) => !v)
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -230,10 +261,11 @@ function Reel({ w }: { w: Wrapped2026 }) {
         className="captions fixed inset-0 select-none"
         onPointerDown={() => {
           downAt.current = Date.now()
-          setPaused(true)
+          setHeld(true)
+          music.unlock() // for links opened straight into the story, the first tap starts the sound
         }}
-        onPointerUp={() => setPaused(false)}
-        onPointerLeave={() => setPaused(false)}
+        onPointerUp={() => setHeld(false)}
+        onPointerLeave={() => setHeld(false)}
         onClick={(e) => {
           // A long press only pauses; the share card and its buttons keep their own clicks.
           if (Date.now() - downAt.current > 350 || (e.target as HTMLElement).closest('[data-nav=off]')) return
@@ -241,8 +273,8 @@ function Reel({ w }: { w: Wrapped2026 }) {
         }}
       >
         <AnimatePresence mode="wait">
-          <motion.section key={`${s.id}-${page.turn}`} className="absolute inset-0" exit={{ opacity: 0, filter: 'blur(6px)', transition: { duration: 0.35 } }}>
-            <Beat s={s} share={w.agents.share} />
+          <motion.section ref={section} key={`${s.id}-${page.turn}`} className="absolute inset-0" exit={{ opacity: 0, filter: 'blur(6px)', transition: { duration: 0.35 } }}>
+            <Beat s={s} share={w.agents.share} paused={paused} />
           </motion.section>
         </AnimatePresence>
 
@@ -262,7 +294,90 @@ function Reel({ w }: { w: Wrapped2026 }) {
             </div>
           ))}
         </div>
+
+        <div data-nav="off" className="absolute right-[calc(6vw-10px)] top-[calc(3.2vh+8px)] flex">
+          <button aria-label={pinned ? 'Play' : 'Pause'} title={pinned ? 'Play (space)' : 'Pause (space)'} onClick={() => setPinned((v) => !v)} className={ICON}>
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden>
+              {pinned ? <path d="M7 4.5v15l12.5-7.5z" /> : <path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z" />}
+            </svg>
+          </button>
+          <button aria-label={muted ? 'Unmute' : 'Mute'} title={muted ? 'Unmute (m)' : 'Mute (m)'} onClick={() => setMuted((v) => !v)} className={ICON}>
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" />
+              {muted ? <path d="m16 9.5 5 5M21 9.5l-5 5" /> : <path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" />}
+            </svg>
+          </button>
+          {s.dur > 0 && (
+            <button
+              aria-label="Share this slide"
+              title="Share this slide"
+              disabled={sharing}
+              onClick={async () => {
+                if (!section.current) return
+                setSharing(true)
+                try {
+                  await shareSlide(section.current, w.login, s.id)
+                } finally {
+                  setSharing(false)
+                }
+              }}
+              className={ICON}
+            >
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M12 3.5v11M7.5 8 12 3.5 16.5 8M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5" />
+              </svg>
+            </button>
+          )}
+        </div>
       </main>
     </MotionConfig>
   )
+}
+
+/** The slide as an image: particles, then its captions, then a small credit line. Share sheet where there is one, else a download. */
+async function shareSlide(section: HTMLElement, login: string, id: string) {
+  const scale = Math.max(2, window.devicePixelRatio)
+  const W = Math.round(innerWidth * scale)
+  const H = Math.round(innerHeight * scale)
+  const out = document.createElement('canvas')
+  out.width = W
+  out.height = H
+  const pen = out.getContext('2d')!
+  const bg = pen.createRadialGradient(W / 2, H * 0.38, 0, W / 2, H * 0.38, Math.max(W, H) * 0.7)
+  bg.addColorStop(0, '#2e2838')
+  bg.addColorStop(0.52, '#1c1823')
+  bg.addColorStop(1, NIGHT)
+  pen.fillStyle = bg
+  pen.fillRect(0, 0, W, H)
+  const field = document.querySelector<HTMLCanvasElement>('[data-field] canvas')
+  if (field) pen.drawImage(field, 0, 0, W, H)
+
+  pen.drawImage(await capture(section, { backgroundColor: null, scale }), 0, 0, W, H)
+
+  const pad = innerWidth * 0.06 * scale
+  const y = H - innerHeight * 0.032 * scale
+  pen.font = `500 ${10.5 * scale}px ${getComputedStyle(section).fontFamily}`
+  pen.letterSpacing = `${2.4 * scale}px`
+  pen.fillStyle = 'rgba(243, 237, 226, 0.55)'
+  pen.textAlign = 'left'
+  pen.fillText('CO-AUTHORED · GITHUB WRAPPED 2026', pad, y)
+  pen.textAlign = 'right'
+  pen.fillText(`@${login}`, W - pad, y)
+
+  const blob = await new Promise<Blob | null>((done) => out.toBlob(done, 'image/png'))
+  if (!blob) return
+  const file = new File([blob], `co-authored-2026-${login}-${id}.png`, { type: 'image/png' })
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] })
+      return
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return // they closed the sheet
+    }
+  }
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = file.name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
 }

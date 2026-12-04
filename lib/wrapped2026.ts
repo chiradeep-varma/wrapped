@@ -9,6 +9,7 @@ export type Raw2026 = {
     name: string | null
     avatarUrl: string
     contributionsCollection: {
+      totalCommitContributions: number
       totalPullRequestContributions: number
       totalPullRequestReviewContributions: number
       totalIssueContributions: number
@@ -89,6 +90,16 @@ export function buildWrapped(raw: Raw2026) {
   const weekdays = [0, 0, 0, 0, 0, 0, 0]
   for (const d of calendar) weekdays[new Date(`${d.date}T00:00:00Z`).getUTCDay()] += d.count
 
+  // Best 7 days in a row, and the greenest month.
+  let bestWeek = { count: 0, start: '', end: '' }
+  for (let i = 0, sum = 0; i < calendar.length; i++) {
+    sum += calendar[i].count - (i >= 7 ? calendar[i - 7].count : 0)
+    if (i >= 6 && sum > bestWeek.count) bestWeek = { count: sum, start: calendar[i - 6].date, end: calendar[i].date }
+  }
+  const months = Array<number>(12).fill(0)
+  for (const d of calendar) months[Number(d.date.slice(5, 7)) - 1] += d.count
+  const bestMonth = months.indexOf(Math.max(...months))
+
   // --- languages & repos, weighted by commits ---
   const byRepo = [...cc.commitContributionsByRepository].sort((a, b) => b.contributions.totalCount - a.contributions.totalCount)
   const langTotals: Record<string, number> = {}
@@ -156,12 +167,15 @@ export function buildWrapped(raw: Raw2026) {
     name: user.name,
     avatarUrl: user.avatarUrl,
     total,
+    commits: cc.totalCommitContributions,
     activeDays: calendar.filter((d) => d.count).length,
     perDay: calendar.length ? total / calendar.length : 0,
     weekendShare: total ? (weekdays[0] + weekdays[6]) / total : 0,
     calendar,
     streak,
     busiest,
+    bestWeek: bestWeek.count ? bestWeek : null,
+    bestMonth: total ? { month: bestMonth, count: months[bestMonth] } : null,
     weekdays,
     languages,
     repos: byRepo.slice(0, 5).map((r) => ({ name: r.repository.name, commits: r.contributions.totalCount, language: r.repository.primaryLanguage?.name ?? null })),

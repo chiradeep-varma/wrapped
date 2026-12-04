@@ -3,13 +3,15 @@
 import { animate, motion } from 'framer-motion'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Wrapped2026 } from '@/lib/wrapped2026'
+import { capture } from './capture'
 import * as F from './shapes'
 
 const { HUMAN, AGENT } = F
-export const NIGHT = '#0b0a0e'
+export const NIGHT = '#141118'
 export const PAPER = '#f3ede2'
 const EASE = [0.16, 1, 0.3, 1] as const
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
 const n = (x: number) => x.toLocaleString('en-US')
 const pct = (x: number) => `${Math.round(x * 100)}%`
@@ -46,9 +48,9 @@ const Bottom = ({ children, className = '' }: { children: ReactNode; className?:
 const H = 'serif text-[clamp(2.3rem,5.4vw,4.8rem)] leading-[0.98]'
 const Fact = ({ label, value, note }: { label: string; value: ReactNode; note?: ReactNode }) => (
   <div>
-    <Label className="opacity-55">{label}</Label>
+    <Label className="opacity-70">{label}</Label>
     <p className="serif mt-1 text-[clamp(1.6rem,3.2vw,2.8rem)] leading-none">{value}</p>
-    {note && <p className="mt-1.5 text-xs opacity-75 sm:text-sm">{note}</p>}
+    {note && <p className="mt-1.5 text-xs opacity-85 sm:text-sm">{note}</p>}
   </div>
 )
 
@@ -99,9 +101,13 @@ export function scenesFor(w: Wrapped2026, replay: () => void): Scene[] {
       el: (
         <>
           <Bottom className="max-w-xl space-y-2 text-sm sm:text-base">
-            <In><p>That&apos;s {w.perDay.toFixed(1)} a day, every day. You showed up on {w.activeDays} of them.</p></In>
+            <In>
+              <p>
+                Contributions, <b className="font-semibold">{n(w.commits)}</b> of them commits. That&apos;s {w.perDay.toFixed(1)} a day, every day.
+              </p>
+            </In>
             <In d={0.15}>
-              <p className="opacity-75">
+              <p className="opacity-85">
                 {w.weekendShare >= 0.2 ? `${pct(w.weekendShare)} of it happened on weekends. Saturdays are a social construct.` : 'You mostly kept your weekends. Healthy. Suspicious, but healthy.'}
               </p>
             </In>
@@ -110,25 +116,32 @@ export function scenesFor(w: Wrapped2026, replay: () => void): Scene[] {
       ),
     },
     year && {
-      id: 'ring',
-      dur: 9,
-      intro: 'Here\'s your whole year, one day at a time.',
-      build: (x) => F.ring(w, x),
+      id: 'graph',
+      dur: 11,
+      intro: "Now the part you've been waiting for: your graph.",
+      build: (x) => F.graph(w, x),
       el: (
         <>
           <Top>
             <In>
               <Label className="flex gap-4">
-                <span><b style={{ color: HUMAN }}>●</b> you</span>
-                <span><b style={{ color: AGENT }}>●</b> you + an agent</span>
+                <span><b style={{ color: HUMAN }}>■</b> you</span>
+                <span><b style={{ color: AGENT }}>■</b> you + an agent</span>
               </Label>
             </In>
           </Top>
           <Bottom>
-            <In className="grid grid-cols-3 gap-4">
-              {w.busiest ? <Fact label="Busiest day" value={day(w.busiest.date)} note={`${w.busiest.count} contributions. What happened?`} /> : <span />}
-              <Fact label="Longest run" value={`${w.streak.days} days`} note={`${day(w.streak.start, { month: 'short', day: 'numeric' })} → ${day(w.streak.end, { month: 'short', day: 'numeric' })}`} />
-              <Fact label="Showed up" value={`${w.activeDays} days`} note={`out of ${w.calendar.length} so far`} />
+            <In d={1.6}>
+              <h2 className={H}>
+                <span style={{ color: HUMAN }}>{n(w.activeDays)}</span> squares lit up.
+              </h2>
+            </In>
+            <In d={1.8}><p className="mt-2 text-sm opacity-85 sm:text-base">Out of {w.calendar.length} days so far. That&apos;s {pct(w.activeDays / Math.max(w.calendar.length, 1))} of your year in colour.</p></In>
+            <In d={2.1} className="mt-6 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
+              <Fact label="Commits" value={n(w.commits)} note={`${(w.commits / Math.max(w.activeDays, 1)).toFixed(1)} per green day`} />
+              <Fact label="Longest streak" value={`${w.streak.days} days`} note={`${day(w.streak.start, { month: 'short', day: 'numeric' })} → ${day(w.streak.end, { month: 'short', day: 'numeric' })}`} />
+              {w.bestWeek && <Fact label="Best week" value={`${n(w.bestWeek.count)}`} note={`contributions, ${day(w.bestWeek.start, { month: 'short', day: 'numeric' })} → ${day(w.bestWeek.end, { month: 'short', day: 'numeric' })}`} />}
+              {w.bestMonth && <Fact label="Greenest month" value={MONTHS[w.bestMonth.month]} note={`${n(w.bestMonth.count)} contributions`} />}
             </In>
           </Bottom>
         </>
@@ -146,9 +159,9 @@ export function scenesFor(w: Wrapped2026, replay: () => void): Scene[] {
             <In d={0.2}><p className="serif max-w-[24ch] text-[clamp(1.4rem,3vw,2.4rem)] italic leading-[1.1] opacity-90">The first time {a.firstContact.agent} signed one of your commits.</p></In>
             <In d={0.4} className="max-w-2xl space-y-3 text-xs sm:text-sm">
               <div className="border border-white/25 px-4 py-3 backdrop-blur-sm">
-                <span className="opacity-55">{a.firstContact.repo} ›</span> {a.firstContact.subject}
+                <span className="opacity-70">{a.firstContact.repo} ›</span> {a.firstContact.subject}
               </div>
-              <p className="opacity-75">{a.agentCommits > 1 ? `It was not the last. About ${n(a.agentCommits - 1)} more followed.` : 'It was also the last. One and done.'}</p>
+              <p className="opacity-85">{a.agentCommits > 1 ? `It was not the last. About ${n(a.agentCommits - 1)} more followed.` : 'It was also the last. One and done.'}</p>
             </In>
           </Bottom>
         </>
@@ -168,9 +181,9 @@ export function scenesFor(w: Wrapped2026, replay: () => void): Scene[] {
               </p>
               <p className="serif mt-3 max-w-[22ch] text-[clamp(1.2rem,2.4vw,1.9rem)] leading-[1.1]">
                 {a.agentCommits ? (
-                  <>of your public commits carry a second signature. <span className="italic opacity-75">The agents that signed their work, anyway.</span></>
+                  <>of your public commits carry a second signature. <span className="italic opacity-85">The agents that signed their work, anyway.</span></>
                 ) : (
-                  <>of your public commits had an agent on them. <span className="italic opacity-75">In 2026. Every line by hand.</span></>
+                  <>of your public commits had an agent on them. <span className="italic opacity-85">In 2026. Every line by hand.</span></>
                 )}
               </p>
             </In>
@@ -329,6 +342,7 @@ export function scenesFor(w: Wrapped2026, replay: () => void): Scene[] {
           <Bottom className="max-w-[min(88vw,40rem)]">
             <In>
               <h2
+                data-solid={HUMAN}
                 className="serif bg-clip-text pb-2 text-[clamp(3.4rem,8vw,7.5rem)] italic leading-[0.9] text-transparent"
                 style={{ textShadow: 'none', backgroundImage: `linear-gradient(90deg, ${HUMAN}, ${a.agentCommits ? AGENT : HUMAN})` }}
               >
@@ -371,9 +385,6 @@ function cardGeometry() {
 function Colophon({ w, onReplay }: { w: Wrapped2026; onReplay: () => void }) {
   const card = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLDivElement>(null)
-  const footer = useRef<HTMLDivElement>(null)
-  const avatar = useRef<HTMLImageElement>(null)
-  const handle = useRef<HTMLSpanElement>(null)
   const [saving, setSaving] = useState(false)
   const [g] = useState(cardGeometry)
   const u = (px: number) => px * g.k
@@ -407,42 +418,7 @@ function Colophon({ w, onReplay }: { w: Wrapped2026; onReplay: () => void }) {
       snap.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'
       frame.current.appendChild(snap)
       await snap.decode()
-      const { default: html2canvas } = await import('html2canvas')
-      // html2canvas can place text a few pixels low (it measures font metrics before the font loads), which shows
-      // next to the round avatar. So the avatar row is left out of its render and drawn here from the real layout.
-      const scale = 1080 / g.W
-      if (footer.current) footer.current.style.visibility = 'hidden'
-      let out: HTMLCanvasElement
-      try {
-        out = await html2canvas(card.current, { backgroundColor: NIGHT, scale, useCORS: true })
-      } finally {
-        if (footer.current) footer.current.style.visibility = ''
-      }
-      const pen = out.getContext('2d')!
-      pen.setTransform(1, 0, 0, 1, 0, 0)
-      const origin = card.current.getBoundingClientRect()
-      const at = (r: DOMRect) => ({ x: (r.left - origin.left) * scale, y: (r.top - origin.top) * scale, w: r.width * scale })
-      if (avatar.current?.complete && avatar.current.naturalWidth) {
-        const b = at(avatar.current.getBoundingClientRect())
-        pen.save()
-        pen.beginPath()
-        pen.arc(b.x + b.w / 2, b.y + b.w / 2, b.w / 2, 0, Math.PI * 2)
-        pen.clip()
-        pen.drawImage(avatar.current, b.x, b.y, b.w, b.w)
-        pen.restore()
-      }
-      if (handle.current) {
-        const range = document.createRange()
-        range.selectNodeContents(handle.current)
-        const t = at(range.getBoundingClientRect())
-        const cs = getComputedStyle(handle.current)
-        pen.font = `${cs.fontWeight} ${parseFloat(cs.fontSize) * scale}px ${cs.fontFamily}`
-        pen.letterSpacing = `${parseFloat(cs.letterSpacing) * scale}px`
-        pen.fillStyle = cs.color
-        pen.textBaseline = 'alphabetic'
-        const text = handle.current.textContent ?? ''
-        pen.fillText(text, t.x, t.y + pen.measureText(text).fontBoundingBoxAscent)
-      }
+      const out = await capture(card.current, { backgroundColor: NIGHT, scale: 1080 / g.W })
       const a = document.createElement('a')
       a.href = out.toDataURL('image/png')
       a.download = `co-authored-2026-${w.login}.png`
@@ -489,12 +465,12 @@ function Colophon({ w, onReplay }: { w: Wrapped2026; onReplay: () => void }) {
               </div>
             ))}
           </div>
-          <div ref={footer} className="mt-auto flex items-center" style={{ gap: u(8), fontSize: u(10), lineHeight: 'normal', letterSpacing: '0.12em' }}>
+          <div className="mt-auto flex items-center" style={{ gap: u(8), fontSize: u(10), lineHeight: 'normal', letterSpacing: '0.12em' }}>
             {w.avatarUrl && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img ref={avatar} src={`${w.avatarUrl}${w.avatarUrl.includes('?') ? '&' : '?'}s=64`} crossOrigin="anonymous" alt="" className="rounded-full" style={{ width: u(22), height: u(22) }} />
+              <img src={`${w.avatarUrl}${w.avatarUrl.includes('?') ? '&' : '?'}s=64`} crossOrigin="anonymous" alt="" className="rounded-full" style={{ width: u(22), height: u(22) }} />
             )}
-            <span ref={handle}>@{w.login}</span>
+            <span>@{w.login}</span>
           </div>
         </div>
       </motion.div>

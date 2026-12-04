@@ -10,7 +10,7 @@ const QUERY = `query($login: String!, $from: DateTime!, $to: DateTime!) {
   user(login: $login) {
     login name avatarUrl
     contributionsCollection(from: $from, to: $to) {
-      totalPullRequestContributions totalPullRequestReviewContributions totalIssueContributions totalRepositoryContributions
+      totalCommitContributions totalPullRequestContributions totalPullRequestReviewContributions totalIssueContributions totalRepositoryContributions
       contributionCalendar { totalContributions weeks { contributionDays { contributionCount date } } }
       commitContributionsByRepository(maxRepositories: 50) {
         repository { name primaryLanguage { name } }

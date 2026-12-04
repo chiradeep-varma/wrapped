@@ -1,11 +1,11 @@
 /* Co-Authored, the 2026 edition: one living particle field. Ember is you, electric blue is the machine. */
 .zine {
-  --night: #0b0a0e;
+  --night: #141118;
   --paper: #f3ede2;
   position: fixed;
   inset: 0;
   overflow: hidden;
-  background: radial-gradient(120% 90% at 50% 38%, #17141d 0%, var(--night) 62%);
+  background: radial-gradient(130% 100% at 50% 36%, #2e2838 0%, #1c1823 52%, var(--night) 100%);
   color: var(--paper);
   font-family: var(--font-plex), ui-monospace, monospace;
   -webkit-font-smoothing: antialiased;
@@ -19,7 +19,7 @@
 
 /* Keeps captions readable when particles drift behind them. */
 .zine .captions {
-  text-shadow: 0 0 28px rgb(11 10 14 / 0.95), 0 0 3px rgb(11 10 14 / 0.7);
+  text-shadow: 0 0 28px rgb(20 17 24 / 0.95), 0 0 3px rgb(20 17 24 / 0.7);
 }
 
 /* Film grain over everything. */
