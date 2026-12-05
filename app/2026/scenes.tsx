@@ -316,24 +316,6 @@ export function scenesFor(w: Wrapped2026, replay: () => void): Scene[] {
         </>
       ),
     },
-    !!w.avatarUrl && {
-      id: 'portrait',
-      dur: 7,
-      intro: 'Before the big reveal, a portrait.',
-      build: (x) => F.portraitOf(w, x, x < 0.85 ? 0.4 : 0.58, x < 0.85 ? 0.16 : 0.1),
-      el: (
-        <>
-          <Bottom>
-            <In className="flex items-center gap-4">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`${w.avatarUrl}${w.avatarUrl.includes('?') ? '&' : '?'}s=120`} alt="" className="h-12 w-12 shrink-0 rounded-full ring-1 ring-white/30 sm:h-16 sm:w-16" />
-              <h2 className={H}>You, rebuilt in particles.</h2>
-            </In>
-            <In d={0.2}><p className="mt-3 text-sm opacity-85 sm:text-base">Brightness became depth. Move through it.</p></In>
-          </Bottom>
-        </>
-      ),
-    },
     {
       id: 'archetype',
       dur: 9,
