@@ -116,7 +116,10 @@ function Particles({ shape }: { shape: Shape | null }) {
 
 
   useEffect(() => {
-    const move = (e: PointerEvent) => Object.assign(mouse.current, { tx: (e.clientX / innerWidth) * 2 - 1, ty: -((e.clientY / innerHeight) * 2 - 1) })
+    // Mouse only: on a touchscreen the last touch point lingers after the finger lifts, so the push would stay stuck there.
+    const move = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse') Object.assign(mouse.current, { tx: (e.clientX / innerWidth) * 2 - 1, ty: -((e.clientY / innerHeight) * 2 - 1) })
+    }
     const away = () => Object.assign(mouse.current, { tx: 9, ty: 9 })
     window.addEventListener('pointermove', move)
     document.addEventListener('pointerleave', away)
