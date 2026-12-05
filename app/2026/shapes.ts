@@ -87,6 +87,23 @@ function fit(s: Shape, aspect: number, fw: number, fh: number, vertical = false)
   return s
 }
 
+/** Move the figure (not the dust) so its bounding box is centred on the origin. */
+function centre(s: Shape): Shape {
+  const lo = [Infinity, Infinity, Infinity]
+  const hi = [-Infinity, -Infinity, -Infinity]
+  for (let i = 0; i < s.core; i++) for (let k = 0; k < 3; k++) {
+    lo[k] = Math.min(lo[k], s.pos[i * 3 + k])
+    hi[k] = Math.max(hi[k], s.pos[i * 3 + k])
+  }
+  for (let i = 0; i < s.core; i++) for (let k = 0; k < 3; k++) s.pos[i * 3 + k] -= (lo[k] + hi[k]) / 2
+  return s
+}
+
+/** Re-fit a scene's figure, centred, into a frame `w` × `h` (fractions of the visible height): the share card's window. */
+export function inWindow(s: Shape, w: number, h: number): Shape {
+  return fit(centre(s), w / h, 0.86 * h, 0.86 * h)
+}
+
 const portrait = (aspect: number) => aspect < 0.85
 const up = (aspect: number, landscape = 0.08) => (portrait(aspect) ? 0.13 : landscape)
 
@@ -236,11 +253,11 @@ export const helix = (w: Wrapped2026, aspect: number) => {
           }
         }
       },
-      { spin: [0.45, 0, 0], tilt: [0, 0, vertical ? Math.PI / 2 - 0.15 : -0.16], offset: [0, vertical ? (aspect > 0.5 ? 0.24 : 0.17) : 0.13], size: 4 },
+      { spin: [0.45, 0, 0], tilt: [0, 0, vertical ? Math.PI / 2 - 0.15 : -0.16], offset: [0, vertical ? 0.17 : 0.13], size: 4 },
     ),
     aspect,
     vertical ? 0.62 : 0.92,
-    vertical ? (aspect > 0.5 ? 0.3 : 0.4) : 0.4, // phones: clear of the controls above and the caption below
+    0.4, // phones: keep its top clear of the controls
     vertical,
   )
 }
@@ -520,30 +537,16 @@ const FIGURES: Record<string, () => Part[]> = {
   },
 }
 
-/**
- * Your archetype as a 3D figure. With `card`, it is sized to sit inside the share card's window
- * (`card` sizes are fractions of the screen height).
- */
-export function figure(w: Wrapped2026, aspect: number, card?: { w: number; h: number; offsetY: number }): Shape {
+/** Your archetype as a 3D figure. */
+export function figure(w: Wrapped2026, aspect: number): Shape {
   const parts = (FIGURES[w.archetype.name] ?? FIGURES['The Purist'])()
   const stage = w.archetype.name === 'The Conductor' // a whole stage, seen from the audience: look down a little, sway less
   const s = build(43, (put, rand, B) => sculpt(parts, put, rand, B), {
     tilt: stage ? [0.34, 0, 0] : [0.08, -0.32, 0],
-    rock: card ? 0.2 : stage ? 0.22 : 0.42,
-    offset: card ? [0, card.offsetY] : portrait(aspect) ? [0, 0.15] : [0.2, 0.03],
-    size: card ? 2.6 : 3.4,
+    rock: stage ? 0.22 : 0.42,
+    offset: portrait(aspect) ? [0, 0.15] : [0.2, 0.03],
+    size: 3.4,
     glow: 0.85,
   })
-  // centre the figure on its own bounding box
-  const lo = [Infinity, Infinity, Infinity]
-  const hi = [-Infinity, -Infinity, -Infinity]
-  for (let i = 0; i < s.core; i++) for (let k = 0; k < 3; k++) {
-    lo[k] = Math.min(lo[k], s.pos[i * 3 + k])
-    hi[k] = Math.max(hi[k], s.pos[i * 3 + k])
-  }
-  for (let i = 0; i < s.core; i++) for (let k = 0; k < 3; k++) s.pos[i * 3 + k] -= (lo[k] + hi[k]) / 2
-  if (!card) return fit(s, aspect, portrait(aspect) ? 0.84 : 0.5, portrait(aspect) ? 0.5 : 0.72)
-  const k = Math.min((VIS_H * card.w * 0.86) / (hi[0] - lo[0]), (VIS_H * card.h * 0.86) / (hi[1] - lo[1]))
-  for (let i = 0; i < s.core * 3; i++) s.pos[i] *= k
-  return s
+  return fit(centre(s), aspect, portrait(aspect) ? 0.84 : 0.5, portrait(aspect) ? 0.5 : 0.72)
 }

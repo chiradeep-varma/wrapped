@@ -5,9 +5,10 @@ import dynamic from 'next/dynamic'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createContext, Suspense, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Wrapped2026 } from '@/lib/wrapped2026'
-import { capture, deliver } from './capture'
 import { music } from './music'
-import { In, Label, NIGHT, scenesFor, type Build, type Scene } from './scenes'
+import { deliver } from './deliver'
+import { cardImage } from './card'
+import { In, Label, scenesFor, type Build, type Scene } from './scenes'
 import * as F from './shapes'
 
 const Field = dynamic(() => import('./field'), { ssr: false })
@@ -223,7 +224,7 @@ function Reel({ w }: { w: Wrapped2026 }) {
   const [muted, setMuted] = useState(false)
   const paused = held || pinned || sharing
   const downAt = useRef(0)
-  const section = useRef<HTMLElement>(null)
+  const images = useRef(new Map<string, Promise<Blob>>()) // one render per slide; a second share is instant
   const scenes = scenesFor(w, () => setPage((p) => ({ i: 0, turn: p.turn + 1 })))
   const last = scenes.length - 1
   const s = scenes[page.i]
@@ -233,6 +234,22 @@ function Reel({ w }: { w: Wrapped2026 }) {
       const i = Math.min(Math.max(p.i + d, 0), last)
       return i === p.i ? p : { i, turn: p.turn + 1 }
     })
+
+  // The slide as its share card, drawn from its data: never a screenshot of whatever is on screen mid-animation.
+  const share = async (sc: Scene) => {
+    if (!sc.card) return
+    setSharing(true)
+    try {
+      let image = images.current.get(sc.id)
+      if (!image) images.current.set(sc.id, (image = cardImage(w, sc.card, sc.build)))
+      await deliver(await image, `co-authored-2026-${w.login}-${sc.id}.png`)
+    } catch (e) {
+      images.current.delete(sc.id) // render afresh on the next tap
+      console.error(e)
+    } finally {
+      setSharing(false)
+    }
+  }
 
   useEffect(() => {
     music.start(w.agents.share)
@@ -273,7 +290,7 @@ function Reel({ w }: { w: Wrapped2026 }) {
         }}
       >
         <AnimatePresence mode="wait">
-          <motion.section ref={section} key={`${s.id}-${page.turn}`} className="absolute inset-0" exit={{ opacity: 0, filter: 'blur(6px)', transition: { duration: 0.35 } }}>
+          <motion.section key={`${s.id}-${page.turn}`} className="absolute inset-0" exit={{ opacity: 0, filter: 'blur(6px)', transition: { duration: 0.35 } }}>
             <Beat s={s} share={w.agents.share} paused={paused} />
           </motion.section>
         </AnimatePresence>
@@ -307,20 +324,12 @@ function Reel({ w }: { w: Wrapped2026 }) {
               {muted ? <path d="m16 9.5 5 5M21 9.5l-5 5" /> : <path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" />}
             </svg>
           </button>
-          {s.dur > 0 && (
+          {s.card && (
             <button
               aria-label="Share this slide"
               title="Share this slide"
               disabled={sharing}
-              onClick={async () => {
-                if (!section.current) return
-                setSharing(true)
-                try {
-                  await shareSlide(section.current, w.login, s.id)
-                } finally {
-                  setSharing(false)
-                }
-              }}
+              onClick={() => share(s)}
               className={ICON}
             >
               <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -332,44 +341,4 @@ function Reel({ w }: { w: Wrapped2026 }) {
       </main>
     </MotionConfig>
   )
-}
-
-/** The slide as an image: particles, then its captions, then a credit band of its own underneath, clear of everything. */
-async function shareSlide(section: HTMLElement, login: string, id: string) {
-  const scale = Math.max(2, window.devicePixelRatio)
-  const W = Math.round(innerWidth * scale)
-  const H = Math.round(innerHeight * scale)
-  const band = Math.round(52 * scale)
-  const out = document.createElement('canvas')
-  out.width = W
-  out.height = H + band
-  const pen = out.getContext('2d')!
-  pen.fillStyle = NIGHT
-  pen.fillRect(0, 0, W, H + band)
-  const bg = pen.createRadialGradient(W / 2, H * 0.38, 0, W / 2, H * 0.38, Math.max(W, H) * 0.7)
-  bg.addColorStop(0, '#2e2838')
-  bg.addColorStop(0.52, '#1c1823')
-  bg.addColorStop(1, NIGHT)
-  pen.fillStyle = bg
-  pen.fillRect(0, 0, W, H)
-  const field = document.querySelector<HTMLCanvasElement>('[data-field] canvas')
-  if (field) pen.drawImage(field, 0, 0, W, H)
-
-  pen.drawImage(await capture(section, { backgroundColor: null, scale }), 0, 0, W, H)
-
-  // One centred line, shrunk until it fits the width, so a long username never runs into anything.
-  const credit = `@${login}  ·  CO-AUTHORED  ·  GITHUB WRAPPED 2026`
-  const family = getComputedStyle(section).fontFamily
-  let size = 11 * scale
-  do {
-    pen.font = `500 ${size}px ${family}`
-    pen.letterSpacing = `${size * 0.18}px`
-    size -= 0.5 * scale
-  } while (pen.measureText(credit).width > W * 0.88 && size > 6 * scale)
-  pen.fillStyle = 'rgba(243, 237, 226, 0.6)'
-  pen.textAlign = 'center'
-  pen.textBaseline = 'middle'
-  pen.fillText(credit, W / 2, H + band / 2)
-
-  await deliver(out, `co-authored-2026-${login}-${id}.png`)
 }

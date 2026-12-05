@@ -1,9 +1,10 @@
 'use client'
 
 import { animate, motion } from 'framer-motion'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { Wrapped2026 } from '@/lib/wrapped2026'
-import { capture, deliver } from './capture'
+import { deliver } from './deliver'
+import { cardImage, titleSize, valueSize } from './card'
 import * as F from './shapes'
 
 const { HUMAN, AGENT } = F
@@ -17,11 +18,23 @@ const n = (x: number) => x.toLocaleString('en-US')
 const pct = (x: number) => `${Math.round(x * 100)}%`
 const day = (d: string, opts: Intl.DateTimeFormatOptions = { month: 'long', day: 'numeric' }) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { ...opts, timeZone: 'UTC' })
+const short = { month: 'short', day: 'numeric' } as const
 const and = (xs: string[]) => new Intl.ListFormat('en', { type: 'conjunction' }).format(xs)
+/** Shorten to `max` characters with an ellipsis, on a word boundary when there is one nearby. */
+const clip = (s: string, max: number) => {
+  if (s.length <= max) return s
+  const cut = s.slice(0, max - 1)
+  const space = cut.lastIndexOf(' ')
+  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,.:;]+$/, '')}…`
+}
+type Stat = [label: string, value: string]
+const facts = (...xs: (Stat | false | null)[]) => xs.filter((x): x is Stat => !!x)
 
 export type Build = (aspect: number) => F.Shape | Promise<F.Shape>
+/** A slide's share card: the finale's card, with its own words under the window. `art`: a wide window's own shape. */
+export type CardText = { title: string; line: string; stats: Stat[]; color?: string; art?: Build }
 /** `intro` is the lead-in line shown alone for a moment before the scene's stat arrives. */
-export type Scene = { id: string; dur: number; intro?: string; build: Build; el: ReactNode }
+export type Scene = { id: string; dur: number; intro?: string; build: Build; el: ReactNode; card?: CardText }
 
 // ---------- type ----------
 
@@ -73,12 +86,29 @@ export function scenesFor(w: Wrapped2026, replay: () => void): Scene[] {
   const solo = Math.max(a.publicCommits - a.agentCommits, 0)
   const rows = [{ name: 'you, solo', commits: solo, agent: false }, ...a.breakdown.slice(0, 3).map((b) => ({ ...b, agent: true }))]
   const rowMax = Math.max(1, ...rows.map((r) => r.commits))
+  const agents = a.breakdown.slice(0, 2).map((b) => b.name)
+  const lowDay = w.weekdays.indexOf(Math.min(...w.weekdays))
+  const remark =
+    w.ship.reviews > w.ship.prs ? 'You reviewed more than you opened. Welcome to 2026, where the job is reading.'
+    : w.ship.prs > w.ship.reviews ? 'More pull requests than reviews. Somebody has a queue with your name on it.'
+    : 'As many reviews as pull requests. Perfectly balanced.'
+  const finale: CardText = {
+    title: w.archetype.name,
+    line: w.archetype.line,
+    color: a.agentCommits ? AGENT : HUMAN,
+    stats: [['Contributions', n(w.total)], ['Agent share', pct(share)], ['Co-authored with', agents.length ? and(agents) : 'No one'], ['Typeset in', w.languages[0]?.name ?? '—']],
+  }
 
   const all: (Scene | false | null)[] = [
     {
       id: 'cover',
       dur: 6,
       build: (x) => F.swarm(share, x),
+      card: {
+        title: 'A year of code.',
+        line: agents.length ? `By @${w.login}, with ${and(agents)}.` : `By @${w.login}. Every line by hand.`,
+        stats: [['Contributions', n(w.total)], ['Days you showed up', n(w.activeDays)], ['Agent share', pct(share)], ['Longest streak', `${w.streak.days} days`]],
+      },
       el: (
         <>
           <Bottom>
@@ -98,6 +128,11 @@ export function scenesFor(w: Wrapped2026, replay: () => void): Scene[] {
       dur: 7,
       intro: 'First: how often did you show up?',
       build: (x) => F.words(n(w.total), share, x, false),
+      card: {
+        title: `${n(w.total)} contributions`,
+        line: `${w.perDay.toFixed(1)} a day, every day of 2026.`,
+        stats: facts(['Days you showed up', n(w.activeDays)], ['On weekends', pct(w.weekendShare)], !!w.busiest && ['Busiest day', day(w.busiest.date)], ['Longest streak', `${w.streak.days} days`]),
+      },
       el: (
         <>
           <Bottom>
@@ -115,6 +150,12 @@ export function scenesFor(w: Wrapped2026, replay: () => void): Scene[] {
       dur: 8,
       intro: 'Then, one day, something changed.',
       build: (x) => F.contact(x),
+      card: {
+        title: day(a.firstContact.date),
+        line: `The first time ${a.firstContact.agent} signed one of your commits: “${clip(a.firstContact.subject, 60)}”`,
+        color: AGENT,
+        stats: [['Co-author', a.firstContact.agent], ['Repo', clip(a.firstContact.repo, 18)], ['Since then', a.agentCommits > 1 ? `${n(a.agentCommits - 1)} more` : 'None yet'], ['Agent share', pct(share)]],
+      },
       el: (
         <>
           <Bottom className="space-y-4">
@@ -135,6 +176,12 @@ export function scenesFor(w: Wrapped2026, replay: () => void): Scene[] {
       dur: 10,
       intro: 'So who actually wrote your 2026?',
       build: (x) => F.helix(w, x),
+      card: {
+        title: pct(share),
+        line: a.agentCommits ? 'of your public commits carry a second signature. (The agents that signed their work, anyway.)' : 'of your public commits had an agent on them. (In 2026. Every line by hand.)',
+        color: a.agentCommits ? AGENT : HUMAN,
+        stats: rows.map((r) => [clip(r.name, 20), n(r.commits)]),
+      },
       el: (
         <>
           <Bottom className="grid items-end gap-6 sm:grid-cols-[auto_1fr] sm:gap-12">
@@ -180,6 +227,11 @@ export function scenesFor(w: Wrapped2026, replay: () => void): Scene[] {
       dur: 7,
       intro: 'You had a favourite day of the week.',
       build: (x) => F.columns(w, x),
+      card: {
+        title: `A ${DAYS[topDay]} person.`,
+        line: `${pct(w.weekdays[topDay] / Math.max(w.total, 1))} of your contributions landed on a ${DAYS[topDay]}.`,
+        stats: facts(['Quietest day', DAYS[lowDay]], ['On weekends', pct(w.weekendShare)], !!w.busiest && ['Busiest date', day(w.busiest.date)], !!w.busiest && ['That day', `${n(w.busiest.count)} contributions`]),
+      },
       el: (
         <>
           <Bottom>
@@ -194,6 +246,11 @@ export function scenesFor(w: Wrapped2026, replay: () => void): Scene[] {
       dur: 7,
       intro: 'One language did most of the talking.',
       build: (x) => F.words(w.languages[0].name, share, x),
+      card: {
+        title: clip(w.languages[0].name, 28),
+        line: `${pct(w.languages[0].share)} of your 2026 commits were set in ${w.languages[0].name}.`,
+        stats: w.languages.slice(1, 5).map((l) => [clip(l.name, 20), pct(l.share)]),
+      },
       el: (
         <>
           <Bottom>
@@ -214,6 +271,11 @@ export function scenesFor(w: Wrapped2026, replay: () => void): Scene[] {
       dur: 8,
       intro: 'Some repos got more of you than others.',
       build: (x) => F.platters(w, x),
+      card: {
+        title: clip(w.repos[0].name, 28),
+        line: `${n(w.repos[0].commits)} commits. ${w.repos.length > 1 ? 'More of you than any other repo.' : 'All of you went here.'}`,
+        stats: w.repos.slice(1, 5).map((r) => [clip(r.name, 20), n(r.commits)]),
+      },
       el: (
         <>
           <Bottom className="w-auto max-w-[min(88vw,36rem)]">
@@ -240,6 +302,11 @@ export function scenesFor(w: Wrapped2026, replay: () => void): Scene[] {
       dur: 9,
       intro: 'We read your commit messages.',
       build: (x) => F.words(`“${w.messages.topWord!.word}”`, share, x),
+      card: {
+        title: `“${clip(w.messages.topWord.word, 18)}”`,
+        line: `Your favourite word. It opens ${w.messages.topWord.count} of your last ${w.messages.sample} commits.`,
+        stats: facts(!!w.messages.shortest && ['Shortest message', `“${clip(w.messages.shortest, 15)}”`], w.messages.agentVerbosity !== null && ['Agent messages', `${w.messages.agentVerbosity.toFixed(1)}× longer`]),
+      },
       el: (
         <>
           <Bottom className="max-w-2xl">
@@ -264,6 +331,11 @@ export function scenesFor(w: Wrapped2026, replay: () => void): Scene[] {
       dur: 7,
       intro: 'And then you shipped.',
       build: (x) => F.burst(w, x),
+      card: {
+        title: 'Shipped.',
+        line: remark,
+        stats: [['Pull requests', n(w.ship.prs)], ['Reviews', n(w.ship.reviews)], ['Issues', n(w.ship.issues)], ['New repos', n(w.ship.newRepos)]],
+      },
       el: (
         <>
           <Bottom>
@@ -277,7 +349,7 @@ export function scenesFor(w: Wrapped2026, replay: () => void): Scene[] {
             </div>
             <In d={0.6}>
               <p className="serif mt-6 max-w-[34ch] text-[clamp(1.2rem,2.4vw,1.9rem)] italic leading-tight opacity-90">
-                {w.ship.reviews > w.ship.prs ? 'You reviewed more than you opened. Welcome to 2026, where the job is reading.' : 'More pull requests than reviews. Somebody has a queue with your name on it.'}
+                {remark}
               </p>
             </In>
           </Bottom>
@@ -289,6 +361,12 @@ export function scenesFor(w: Wrapped2026, replay: () => void): Scene[] {
       dur: 11,
       intro: "Now the part you've been waiting for: your graph.",
       build: (x) => F.graph(w, x),
+      card: {
+        title: `${n(w.activeDays)} squares lit up.`,
+        art: () => ({ ...F.graph(w, 0.5), tilt: [0, 0, 0], size: 2.6 }), // Jan–Jun over Jul–Dec, flat, as on phones: bigger squares
+        line: `Out of ${w.calendar.length} days so far: ${pct(w.activeDays / Math.max(w.calendar.length, 1))} of your year in colour.`,
+        stats: facts(['Commits', n(w.commits)], ['Longest streak', `${w.streak.days} days`], !!w.bestWeek && ['Best week', `${n(w.bestWeek.count)} contributions`], !!w.bestMonth && ['Greenest month', MONTHS[w.bestMonth.month]]),
+      },
       el: (
         <>
           <Top>
@@ -308,8 +386,8 @@ export function scenesFor(w: Wrapped2026, replay: () => void): Scene[] {
             <In d={1.8}><p className="mt-2 text-sm opacity-85 sm:text-base">Out of {w.calendar.length} days so far. That&apos;s {pct(w.activeDays / Math.max(w.calendar.length, 1))} of your year in colour.</p></In>
             <In d={2.1} className="mt-6 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
               <Fact label="Commits" value={n(w.commits)} note={`${(w.commits / Math.max(w.activeDays, 1)).toFixed(1)} per green day`} />
-              <Fact label="Longest streak" value={`${w.streak.days} days`} note={`${day(w.streak.start, { month: 'short', day: 'numeric' })} → ${day(w.streak.end, { month: 'short', day: 'numeric' })}`} />
-              {w.bestWeek && <Fact label="Best week" value={`${n(w.bestWeek.count)}`} note={`contributions, ${day(w.bestWeek.start, { month: 'short', day: 'numeric' })} → ${day(w.bestWeek.end, { month: 'short', day: 'numeric' })}`} />}
+              <Fact label="Longest streak" value={`${w.streak.days} days`} note={`${day(w.streak.start, short)} → ${day(w.streak.end, short)}`} />
+              {w.bestWeek && <Fact label="Best week" value={`${n(w.bestWeek.count)}`} note={`contributions, ${day(w.bestWeek.start, short)} → ${day(w.bestWeek.end, short)}`} />}
               {w.bestMonth && <Fact label="Greenest month" value={MONTHS[w.bestMonth.month]} note={`${n(w.bestMonth.count)} contributions`} />}
             </In>
           </Bottom>
@@ -321,12 +399,12 @@ export function scenesFor(w: Wrapped2026, replay: () => void): Scene[] {
       dur: 9,
       intro: 'All of that adds up to one thing.',
       build: (x) => F.figure(w, x),
+      card: finale,
       el: (
         <>
           <Bottom className="max-w-[min(88vw,40rem)]">
             <In>
               <h2
-                data-solid={HUMAN}
                 className="serif bg-clip-text pb-2 text-[clamp(3.4rem,8vw,7.5rem)] italic leading-[0.9] text-transparent"
                 style={{ textShadow: 'none', backgroundImage: `linear-gradient(90deg, ${HUMAN}, ${a.agentCommits ? AGENT : HUMAN})` }}
               >
@@ -342,18 +420,26 @@ export function scenesFor(w: Wrapped2026, replay: () => void): Scene[] {
       id: 'colophon',
       dur: 0,
       intro: 'Here\'s your year, on one card.',
-      build: (x) => F.figure(w, x, cardGeometry().figure),
-      el: <Colophon w={w} onReplay={replay} />,
+      build: () => {
+        const g = cardGeometry()
+        const s = F.inWindow(F.figure(w, g.win.w / g.win.h), g.figure.w, g.figure.h)
+        return { ...s, offset: [0, g.figure.offsetY], size: 2.6, rock: 0.2 }
+      },
+      el: <Colophon w={w} text={finale} onReplay={replay} />,
     },
   ]
-  return all.filter((s): s is Scene => !!s)
+  // No card goes out with an empty stats grid: top sparse ones up with the year's headline numbers.
+  const headline = facts(['Contributions', n(w.total)], ['Agent share', pct(share)], ['Longest streak', `${w.streak.days} days`])
+  return all
+    .filter((s): s is Scene => !!s)
+    .map((s) => (!s.card || s.card.stats.length >= 2 ? s : { ...s, card: { ...s.card, stats: [...s.card.stats, ...headline.filter(([l]) => !s.card!.stats.some(([m]) => m === l))].slice(0, 2) } }))
 }
 
 // ---------- the share card ----------
 
 /**
- * A 4:5 poster (Instagram portrait). Laid out on a 420px-wide grid and scaled, so the export matches the screen.
- * The particle figure shows through the card's window; both read these numbers.
+ * A 4:5 poster (Instagram portrait), laid out on a 420-unit grid and scaled to the screen; card.ts draws the saved
+ * image on the same grid. The particle figure shows through the card's window; both read these numbers.
  */
 function cardGeometry() {
   const vh = window.innerHeight
@@ -366,47 +452,18 @@ function cardGeometry() {
   return { W, H: W * 1.25, k, top, pad, head, win, figure: { w: win.w / vh, h: win.h / vh, offsetY: 0.5 - (top + head + win.h / 2) / vh } }
 }
 
-function Colophon({ w, onReplay }: { w: Wrapped2026; onReplay: () => void }) {
-  const card = useRef<HTMLDivElement>(null)
-  const frame = useRef<HTMLDivElement>(null)
+/** The finale: your card, on screen, with the particles showing through its window. Saving draws it afresh (card.ts). */
+function Colophon({ w, text, onReplay }: { w: Wrapped2026; text: CardText; onReplay: () => void }) {
   const [saving, setSaving] = useState(false)
   const [g] = useState(cardGeometry)
   const u = (px: number) => px * g.k
-  const agents = w.agents.breakdown.slice(0, 2).map((b) => b.name)
   const solid = { background: NIGHT }
-  const stats: [string, string][] = [
-    ['Contributions', n(w.total)],
-    ['Agent share', pct(w.agents.share)],
-    ['Co-authored with', agents.length ? and(agents) : 'No one'],
-    ['Typeset in', w.languages[0]?.name ?? '—'],
-  ]
 
-  // Freeze what the particles are doing behind the window into the card, then render the card to a PNG.
   const save = async () => {
-    const field = document.querySelector<HTMLCanvasElement>('[data-field] canvas')
-    if (!card.current || !frame.current || !field) return
     setSaving(true)
-    const snap = document.createElement('img')
     try {
-      const r = frame.current.getBoundingClientRect()
-      const fr = field.getBoundingClientRect()
-      const k = field.width / fr.width
-      const crop = document.createElement('canvas')
-      crop.width = Math.round(r.width * k)
-      crop.height = Math.round(r.height * k)
-      const ctx = crop.getContext('2d')!
-      ctx.fillStyle = NIGHT
-      ctx.fillRect(0, 0, crop.width, crop.height)
-      ctx.drawImage(field, (r.left - fr.left) * k, (r.top - fr.top) * k, crop.width, crop.height, 0, 0, crop.width, crop.height)
-      snap.src = crop.toDataURL()
-      snap.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'
-      frame.current.appendChild(snap)
-      await snap.decode()
-      const out = await capture(card.current, { backgroundColor: NIGHT, scale: 1080 / g.W })
-      snap.remove()
-      await deliver(out, `co-authored-2026-${w.login}.png`)
+      await deliver(await cardImage(w, text, (x) => F.figure(w, x)), `co-authored-2026-${w.login}.png`)
     } finally {
-      snap.remove()
       setSaving(false)
     }
   }
@@ -414,7 +471,6 @@ function Colophon({ w, onReplay }: { w: Wrapped2026; onReplay: () => void }) {
   return (
     <div className="absolute inset-0 flex flex-col items-center" style={{ paddingTop: g.top }}>
       <motion.div
-        ref={card}
         data-nav="off"
         className="relative flex flex-col"
         style={{ width: g.W, height: g.H, color: PAPER, boxShadow: '0 0 0 1px rgba(243,237,226,0.16)' }}
@@ -422,28 +478,31 @@ function Colophon({ w, onReplay }: { w: Wrapped2026; onReplay: () => void }) {
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 1.2, duration: 1, ease: EASE }}
       >
-        {/* Explicit line heights and zero letter-spacing: html2canvas draws spaced text glyph by glyph and loses kerning. */}
+        {/* Every size here is in card units and mirrored in card.ts, so the saved image matches this card. */}
         <div className="flex items-end justify-between" style={{ ...solid, height: g.head, padding: `0 ${g.pad}px ${u(12)}px` }}>
           <span className="serif italic" style={{ fontSize: u(21), lineHeight: 1, letterSpacing: 0 }}>Co-Authored</span>
           <span className="uppercase" style={{ fontSize: u(8.5), lineHeight: 1, letterSpacing: '0.25em', color: '#8f8a83' }}>GitHub Wrapped 2026</span>
         </div>
         <div className="flex" style={{ height: g.win.h }}>
           <div style={{ ...solid, width: g.pad }} />
-          <div ref={frame} className="relative flex-1 overflow-hidden" />
+          <div className="flex-1" />
           <div style={{ ...solid, width: g.pad }} />
         </div>
         <div className="flex flex-1 flex-col" style={{ ...solid, padding: `${u(20)}px ${g.pad}px ${u(22)}px` }}>
-          <p className="serif italic" style={{ fontSize: u(36), lineHeight: 1.05, letterSpacing: 0, color: w.agents.agentCommits ? AGENT : HUMAN }}>
-            {w.archetype.name}
-          </p>
-          <p className="serif" style={{ fontSize: u(14.5), lineHeight: 1.3, letterSpacing: 0, marginTop: u(9), opacity: 0.85 }}>
-            {w.archetype.line}
+          {/* Fixed slots (one title line, two text lines), the same as every slide's saved card in card.ts. */}
+          <div className="flex items-end" style={{ height: u(38) }}>
+            <p className="serif italic" style={{ fontSize: u(titleSize(text.title)), lineHeight: 1.05, letterSpacing: 0, whiteSpace: 'nowrap', color: text.color ?? HUMAN }}>
+              {text.title}
+            </p>
+          </div>
+          <p className="serif overflow-hidden" style={{ fontSize: u(14.5), lineHeight: 1.3, height: u(14.5 * 1.3 * 2), letterSpacing: 0, marginTop: u(9), opacity: 0.85 }}>
+            {text.line}
           </p>
           <div className="grid grid-cols-2" style={{ marginTop: u(16), marginBottom: u(14), columnGap: u(18), rowGap: u(14) }}>
-            {stats.map(([label, v]) => (
-              <div key={label} style={{ borderTop: '1px solid rgba(243,237,226,0.14)', paddingTop: u(8) }}>
-                <p className="uppercase" style={{ fontSize: u(8.5), lineHeight: 1.2, letterSpacing: '0.2em', color: '#8f8a83' }}>{label}</p>
-                <p className="serif" style={{ fontSize: u(20), lineHeight: 1.15, letterSpacing: 0, marginTop: u(5) }}>{v}</p>
+            {text.stats.slice(0, 4).map(([label, v]) => (
+              <div key={label} className="min-w-0 overflow-hidden" style={{ borderTop: '1px solid rgba(243,237,226,0.14)', paddingTop: u(8) }}>
+                <p className="uppercase" style={{ fontSize: u(8.5), lineHeight: 1.2, letterSpacing: '0.2em', color: '#8f8a83', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</p>
+                <p className="serif" style={{ fontSize: u(valueSize(v)), lineHeight: `${u(23)}px`, letterSpacing: 0, marginTop: u(5), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v}</p>
               </div>
             ))}
           </div>
