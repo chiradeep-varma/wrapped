@@ -100,48 +100,11 @@ export function scenesFor(w: Wrapped2026, replay: () => void): Scene[] {
       build: (x) => F.words(n(w.total), share, x, false),
       el: (
         <>
-          <Bottom className="max-w-xl space-y-2 text-sm sm:text-base">
-            <In>
-              <p>
-                Contributions, <b className="font-semibold">{n(w.commits)}</b> of them commits. That&apos;s {w.perDay.toFixed(1)} a day, every day.
-              </p>
-            </In>
-            <In d={0.15}>
-              <p className="opacity-85">
-                {w.weekendShare >= 0.2 ? `${pct(w.weekendShare)} of it happened on weekends. Saturdays are a social construct.` : 'You mostly kept your weekends. Healthy. Suspicious, but healthy.'}
-              </p>
-            </In>
-          </Bottom>
-        </>
-      ),
-    },
-    year && {
-      id: 'graph',
-      dur: 11,
-      intro: "Now the part you've been waiting for: your graph.",
-      build: (x) => F.graph(w, x),
-      el: (
-        <>
-          <Top>
-            <In>
-              <Label className="flex gap-4">
-                <span><b style={{ color: HUMAN }}>■</b> you</span>
-                <span><b style={{ color: AGENT }}>■</b> you + an agent</span>
-              </Label>
-            </In>
-          </Top>
           <Bottom>
-            <In d={1.6}>
-              <h2 className={H}>
-                <span style={{ color: HUMAN }}>{n(w.activeDays)}</span> squares lit up.
-              </h2>
-            </In>
-            <In d={1.8}><p className="mt-2 text-sm opacity-85 sm:text-base">Out of {w.calendar.length} days so far. That&apos;s {pct(w.activeDays / Math.max(w.calendar.length, 1))} of your year in colour.</p></In>
-            <In d={2.1} className="mt-6 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
-              <Fact label="Commits" value={n(w.commits)} note={`${(w.commits / Math.max(w.activeDays, 1)).toFixed(1)} per green day`} />
-              <Fact label="Longest streak" value={`${w.streak.days} days`} note={`${day(w.streak.start, { month: 'short', day: 'numeric' })} → ${day(w.streak.end, { month: 'short', day: 'numeric' })}`} />
-              {w.bestWeek && <Fact label="Best week" value={`${n(w.bestWeek.count)}`} note={`contributions, ${day(w.bestWeek.start, { month: 'short', day: 'numeric' })} → ${day(w.bestWeek.end, { month: 'short', day: 'numeric' })}`} />}
-              {w.bestMonth && <Fact label="Greenest month" value={MONTHS[w.bestMonth.month]} note={`${n(w.bestMonth.count)} contributions`} />}
+            <In><h2 className={H}>contributions in 2026.</h2></In>
+            <In d={0.25} className="mt-5 flex gap-12">
+              <Fact label="A day, every day" value={w.perDay.toFixed(1)} />
+              <Fact label="On weekends" value={pct(w.weekendShare)} />
             </In>
           </Bottom>
         </>
@@ -179,12 +142,11 @@ export function scenesFor(w: Wrapped2026, replay: () => void): Scene[] {
               <p className="serif text-[clamp(4.5rem,12vw,10rem)] leading-[0.8]">
                 <Count to={Math.round(share * 100)} />%
               </p>
-              <p className="serif mt-3 max-w-[22ch] text-[clamp(1.2rem,2.4vw,1.9rem)] leading-[1.1]">
-                {a.agentCommits ? (
-                  <>of your public commits carry a second signature. <span className="italic opacity-85">The agents that signed their work, anyway.</span></>
-                ) : (
-                  <>of your public commits had an agent on them. <span className="italic opacity-85">In 2026. Every line by hand.</span></>
-                )}
+              <p className="serif mt-3 max-w-[30ch] text-[clamp(1.2rem,2.4vw,1.9rem)] leading-[1.15]">
+                {a.agentCommits ? 'of your public commits carry a second signature.' : 'of your public commits had an agent on them.'}
+              </p>
+              <p className="serif mt-1.5 text-[clamp(1rem,1.9vw,1.5rem)] italic leading-[1.15] opacity-70">
+                {a.agentCommits ? '(The agents that signed their work, anyway.)' : '(In 2026. Every line by hand.)'}
               </p>
             </In>
             <In d={0.4} className="w-full max-w-xl space-y-2 text-xs sm:text-sm">
@@ -222,7 +184,7 @@ export function scenesFor(w: Wrapped2026, replay: () => void): Scene[] {
         <>
           <Bottom>
             <In><h2 className={H}>You&apos;re a <span className="italic" style={{ color: HUMAN }}>{DAYS[topDay]}</span> person.</h2></In>
-            <In d={0.2}><p className="mt-3 text-sm opacity-80 sm:text-base">{pct(w.weekdays[topDay] / Math.max(w.total, 1))} of your contributions landed on a {DAYS[topDay]}. That&apos;s the tall one.</p></In>
+            <In d={0.2}><p className="mt-3 text-sm opacity-80 sm:text-base">{pct(w.weekdays[topDay] / Math.max(w.total, 1))} of your contributions landed on a {DAYS[topDay]}.</p></In>
           </Bottom>
         </>
       ),
@@ -280,13 +242,17 @@ export function scenesFor(w: Wrapped2026, replay: () => void): Scene[] {
       build: (x) => F.words(`“${w.messages.topWord!.word}”`, share, x),
       el: (
         <>
-          <Bottom>
+          <Bottom className="max-w-2xl">
             <In><h2 className={H}>Your favourite word.</h2></In>
-            <In d={0.25} className="mt-5 grid gap-5 sm:grid-cols-3">
-              <Fact label="Opens" value={`${w.messages.topWord.count} commits`} note={`of your last ${w.messages.sample}`} />
-              {w.messages.shortest && <Fact label="Shortest message" value={`“${w.messages.shortest}”`} note="Poetry, really." />}
+            <In d={0.25} className="mt-4 space-y-1.5 text-sm opacity-90 sm:text-base">
+              <p>
+                It opens <b className="font-semibold">{w.messages.topWord.count}</b> of your last {w.messages.sample} commits.
+              </p>
+              {w.messages.shortest && <p>Your shortest message: “{w.messages.shortest}”</p>}
               {w.messages.agentVerbosity !== null && (
-                <Fact label="Agent verbosity" value={`${w.messages.agentVerbosity.toFixed(1)}×`} note="longer when an agent co-wrote it. Someone's chatty." />
+                <p>
+                  Messages an agent co-wrote ran <b className="font-semibold">{w.messages.agentVerbosity.toFixed(1)}×</b> longer than yours.
+                </p>
               )}
             </In>
           </Bottom>
@@ -313,6 +279,38 @@ export function scenesFor(w: Wrapped2026, replay: () => void): Scene[] {
               <p className="serif mt-6 max-w-[34ch] text-[clamp(1.2rem,2.4vw,1.9rem)] italic leading-tight opacity-90">
                 {w.ship.reviews > w.ship.prs ? 'You reviewed more than you opened. Welcome to 2026, where the job is reading.' : 'More pull requests than reviews. Somebody has a queue with your name on it.'}
               </p>
+            </In>
+          </Bottom>
+        </>
+      ),
+    },
+    year && {
+      id: 'graph',
+      dur: 11,
+      intro: "Now the part you've been waiting for: your graph.",
+      build: (x) => F.graph(w, x),
+      el: (
+        <>
+          <Top>
+            <In>
+              <Label className="flex gap-4">
+                <span><b style={{ color: HUMAN }}>■</b> you</span>
+                <span><b style={{ color: AGENT }}>■</b> you + an agent</span>
+              </Label>
+            </In>
+          </Top>
+          <Bottom>
+            <In d={1.6}>
+              <h2 className={H}>
+                <span style={{ color: HUMAN }}>{n(w.activeDays)}</span> squares lit up.
+              </h2>
+            </In>
+            <In d={1.8}><p className="mt-2 text-sm opacity-85 sm:text-base">Out of {w.calendar.length} days so far. That&apos;s {pct(w.activeDays / Math.max(w.calendar.length, 1))} of your year in colour.</p></In>
+            <In d={2.1} className="mt-6 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
+              <Fact label="Commits" value={n(w.commits)} note={`${(w.commits / Math.max(w.activeDays, 1)).toFixed(1)} per green day`} />
+              <Fact label="Longest streak" value={`${w.streak.days} days`} note={`${day(w.streak.start, { month: 'short', day: 'numeric' })} → ${day(w.streak.end, { month: 'short', day: 'numeric' })}`} />
+              {w.bestWeek && <Fact label="Best week" value={`${n(w.bestWeek.count)}`} note={`contributions, ${day(w.bestWeek.start, { month: 'short', day: 'numeric' })} → ${day(w.bestWeek.end, { month: 'short', day: 'numeric' })}`} />}
+              {w.bestMonth && <Fact label="Greenest month" value={MONTHS[w.bestMonth.month]} note={`${n(w.bestMonth.count)} contributions`} />}
             </In>
           </Bottom>
         </>
