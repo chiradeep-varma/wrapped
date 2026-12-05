@@ -191,7 +191,7 @@ export function graph(w: Wrapped2026, aspect: number): Shape {
         cols01.push(col / Math.max(cols - 1, 1))
       }
     })
-  }, { tilt: [-0.2, 0, 0], offset: [0, up(aspect, 0.12)], size: portrait(aspect) ? 1.6 : 2.5, stagger: 0.72, morph: 4.2 }) // phones: tiny cells need finer particles
+  }, { tilt: [-0.2, 0, 0], offset: [0, portrait(aspect) ? 0.2 : 0.12], size: portrait(aspect) ? 1.6 : 2.5, stagger: 0.72, morph: 4.2 }) // phones: tiny cells need finer particles
   const delay = new Float32Array(N)
   for (let i = 0; i < N; i++) delay[i] = i < cols01.length ? cols01[i] : 1
   s.delay = delay
@@ -236,11 +236,11 @@ export const helix = (w: Wrapped2026, aspect: number) => {
           }
         }
       },
-      { spin: [0.45, 0, 0], tilt: [0, 0, vertical ? Math.PI / 2 - 0.15 : -0.16], offset: [0, vertical ? 0.17 : 0.13], size: 4 },
+      { spin: [0.45, 0, 0], tilt: [0, 0, vertical ? Math.PI / 2 - 0.15 : -0.16], offset: [0, vertical ? (aspect > 0.5 ? 0.24 : 0.17) : 0.13], size: 4 },
     ),
     aspect,
     vertical ? 0.62 : 0.92,
-    vertical ? 0.4 : 0.4, // phones: keep its top clear of the controls
+    vertical ? (aspect > 0.5 ? 0.3 : 0.4) : 0.4, // phones: clear of the controls above and the caption below
     vertical,
   )
 }

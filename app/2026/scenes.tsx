@@ -43,14 +43,14 @@ export function In({ d = 0, className = '', children }: { d?: number; className?
   )
 }
 
-const Top = ({ children }: { children: ReactNode }) => <div className="absolute inset-x-[6vw] top-[8vh] flex flex-wrap items-baseline justify-between gap-3">{children}</div>
+const Top = ({ children }: { children: ReactNode }) => <div className="absolute inset-x-[6vw] top-[calc(3.2vh+56px)] flex flex-wrap items-baseline justify-between gap-3">{children}</div>
 const Bottom = ({ children, className = '' }: { children: ReactNode; className?: string }) => <div className={`absolute inset-x-[6vw] bottom-[9vh] ${className}`}>{children}</div>
 const H = 'serif text-[clamp(2.3rem,5.4vw,4.8rem)] leading-[0.98]'
 const Fact = ({ label, value, note }: { label: string; value: ReactNode; note?: ReactNode }) => (
   <div>
     <Label className="opacity-70">{label}</Label>
     <p className="serif mt-1 text-[clamp(1.6rem,3.2vw,2.8rem)] leading-none">{value}</p>
-    {note && <p className="mt-1.5 text-xs opacity-85 sm:text-sm">{note}</p>}
+    {note && <p className="mt-1.5 text-xs opacity-85 sm:text-sm [@media(max-height:700px)]:hidden">{note}</p>}
   </div>
 )
 
@@ -204,7 +204,7 @@ export function scenesFor(w: Wrapped2026, replay: () => void): Scene[] {
                 </div>
               ))}
               {a.topHuman && (
-                <p className="pt-2 opacity-80">
+                <p className="pt-2 opacity-80 [@media(max-height:700px)]:hidden">
                   Favourite human co-author: <b className="font-semibold">{a.topHuman.name}</b>, {n(a.topHuman.commits)} commits together.
                 </p>
               )}
@@ -329,9 +329,9 @@ export function scenesFor(w: Wrapped2026, replay: () => void): Scene[] {
             <In className="flex items-center gap-4">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={`${w.avatarUrl}${w.avatarUrl.includes('?') ? '&' : '?'}s=120`} alt="" className="h-12 w-12 shrink-0 rounded-full ring-1 ring-white/30 sm:h-16 sm:w-16" />
-              <h2 className={H}>Your avatar, rebuilt in particles.</h2>
+              <h2 className={H}>You, rebuilt in particles.</h2>
             </In>
-            <In d={0.2}><p className="mt-3 text-sm opacity-85 sm:text-base">Every point of light is a piece of your GitHub picture. Move through it.</p></In>
+            <In d={0.2}><p className="mt-3 text-sm opacity-85 sm:text-base">Brightness became depth. Move through it.</p></In>
           </Bottom>
         </>
       ),

@@ -59,7 +59,7 @@ function hold(blob: Blob) {
     const img = document.createElement('img')
     img.src = url
     img.alt = 'Your slide'
-    img.style.cssText = 'max-width:100%;max-height:78vh;border-radius:10px;-webkit-touch-callout:default'
+    img.style.cssText = 'max-width:100%;max-height:78vh;border-radius:10px;box-shadow:0 0 0 1px rgba(243,237,226,0.3),0 20px 60px rgba(0,0,0,0.5);-webkit-touch-callout:default'
     const tip = document.createElement('p')
     tip.textContent = 'Press and hold the image to save it'
     tip.style.cssText = 'margin:0;color:#f3ede2;font:500 12px/1.4 ui-monospace,monospace;letter-spacing:0.14em;text-transform:uppercase;text-align:center;opacity:0.8'
